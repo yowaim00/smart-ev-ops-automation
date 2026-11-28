@@ -1,0 +1,1102 @@
+{
+  "name": "Run daily Smart EV delinquent recovery and runner dispatch",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 8,
+              "triggerAtMinute": 15
+            }
+          ]
+        }
+      },
+      "id": "89d02037-0cba-4df5-ac60-f05f6621a88d",
+      "name": "Daily Recovery Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "triggerSource",
+              "name": "triggerSource",
+              "type": "string",
+              "value": "={{ $json.submittedAt ? \"On-Demand Sweep Form\" : \"Scheduled 08:15 AM Sweep\" }}"
+            },
+            {
+              "id": "focusHub",
+              "name": "focusHub",
+              "type": "string",
+              "value": "={{ $json.focus_hub || \"All Hubs (GGN Cluster)\" }}"
+            },
+            {
+              "id": "minOverdueDays",
+              "name": "minOverdueDays",
+              "type": "number",
+              "value": "={{ Number($json.min_overdue_days ?? 2) }}"
+            },
+            {
+              "id": "cooldownHours",
+              "name": "cooldownHours",
+              "type": "number",
+              "value": "={{ Number($json.cooldown_hours ?? 24) }}"
+            },
+            {
+              "id": "isDryRun",
+              "name": "isDryRun",
+              "type": "boolean",
+              "value": "={{ String($json.run_mode || \"\").includes(\"Dry Run\") }}"
+            },
+            {
+              "id": "opsEmail",
+              "name": "opsEmail",
+              "type": "string",
+              "value": "={{ ($json.ops_email || \"ops-alerts@example.com\").trim() }}"
+            },
+            {
+              "id": "sweepTimestamp",
+              "name": "sweepTimestamp",
+              "type": "string",
+              "value": "={{ $now.setZone(\"Asia/Kolkata\").toISO() }}"
+            },
+            {
+              "id": "sweepDisplayTime",
+              "name": "sweepDisplayTime",
+              "type": "string",
+              "value": "={{ $now.setZone(\"Asia/Kolkata\").toFormat(\"cccc, dd LLL yyyy, hh:mm a\") + \" IST\" }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d058464e-71b8-4e40-b229-40a51d4a9f27",
+      "name": "Normalize Sweep Context",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        272,
+        704
+      ],
+      "notes": "Normalizes schedule and form inputs into a single parameter contract for downstream scoring and cooldown checks."
+    },
+    {
+      "parameters": {
+        "formTitle": "Smart EV Delinquent Recovery & Runner Dispatch",
+        "formDescription": "Scan Kapashera (GGN) & Gurugram Main (GGN) for overdue riders, score asset risk, assign field runners, and draft Hinglish recovery actions.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Focus Hub Territory",
+              "fieldType": "dropdown",
+              "fieldName": "focus_hub",
+              "defaultValue": "All Hubs (GGN Cluster)",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "All Hubs (GGN Cluster)"
+                  },
+                  {
+                    "option": "Gurugram Main (GGN)"
+                  },
+                  {
+                    "option": "Kapashera (GGN)"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Minimum Overdue Days Threshold",
+              "fieldType": "number",
+              "fieldName": "min_overdue_days",
+              "placeholder": "2",
+              "defaultValue": "2",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Cooldown Window (Hours; 0 = Force Sweep)",
+              "fieldType": "number",
+              "fieldName": "cooldown_hours",
+              "placeholder": "24",
+              "defaultValue": "24",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Execution Mode",
+              "fieldType": "dropdown",
+              "fieldName": "run_mode",
+              "defaultValue": "Live Execution (Update Ledger & Dispatch)",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Live Execution (Update Ledger & Dispatch)"
+                  },
+                  {
+                    "option": "Dry Run (Preview Email Only)"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Regional Ops Lead Email",
+              "fieldType": "email",
+              "fieldName": "ops_email",
+              "placeholder": "ops-alerts@example.com",
+              "defaultValue": "ops-alerts@example.com",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "appendAttribution": false,
+          "buttonLabel": "Launch Delinquent Recovery Sweep",
+          "respondWithOptions": {
+            "values": {
+              "formSubmittedText": "Recovery sweep started! Gemini is prioritizing overdue accounts, balancing Kapashera & Gurugram runners, and dispatching the route packet to your inbox."
+            }
+          },
+          "useWorkflowTimezone": true
+        }
+      },
+      "id": "bbe60809-de8e-4fe3-a476-d7c066ef322f",
+      "name": "On-Demand Recovery Sweep",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        384
+      ],
+      "webhookId": "46a568bd-a029-4af5-8be1-504c21365a73"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_FLEET_SPREADSHEET_ID",
+          "cachedResultName": "Untitled spreadsheet"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": 2120718602,
+          "cachedResultName": "Driver Roster"
+        },
+        "options": {}
+      },
+      "id": "f9497c0a-d9c1-44d1-9169-eae67f5b9e7d",
+      "name": "Read Driver Roster",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        496,
+        416
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "web-clint"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "numberInputs": 4
+      },
+      "id": "91b355d9-4efa-4401-845b-3ec8389ce5bd",
+      "name": "Merge Sweep Sources",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        720,
+        672
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_FLEET_SPREADSHEET_ID",
+          "cachedResultName": "Untitled spreadsheet"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": 905851502,
+          "cachedResultName": "Fleet Inventory"
+        },
+        "options": {}
+      },
+      "id": "8560571f-d6d9-4ed3-8cda-eff7375cc0eb",
+      "name": "Read Fleet Inventory",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        496,
+        608
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "web-clint"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_RECOVERY_CASES_TABLE_ID",
+          "cachedResultName": "Recovery Cases"
+        },
+        "returnAll": true
+      },
+      "id": "414f7ce9-bd58-41c0-801f-f2a8ad43cda1",
+      "name": "Read Recovery Cases",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        496,
+        800
+      ],
+      "alwaysOutputData": true,
+      "notes": "alwaysOutputData enabled so an initial empty table still completes the 4-way Merge safely."
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_FIELD_RUNNERS_TABLE_ID",
+          "cachedResultName": "Field Runners"
+        },
+        "returnAll": true
+      },
+      "id": "83c141ad-4cba-49da-87af-20c3910384ab",
+      "name": "Read Field Runners",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        496,
+        992
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const num = (v) => { const n = Number(String(v ?? 0).replace(/[^0-9.-]/g, \"\")); return Number.isFinite(n) ? n : 0; };\nconst txt = (v) => String(v ?? \"\").trim();\nconst ctx = $(\"Normalize Sweep Context\").first().json;\nconst drivers = $(\"Read Driver Roster\").all().map(i => i.json).filter(r => r && txt(r.driver_id));\nconst fleet = $(\"Read Fleet Inventory\").all().map(i => i.json).filter(r => r && txt(r.vehicle_id));\nconst existingCases = $(\"Read Recovery Cases\").all().map(i => i.json).filter(r => r && txt(r.caseId));\nconst rawRunners = $(\"Read Field Runners\").all().map(i => i.json).filter(r => r && txt(r.runnerId));\nconst nowMs = Date.parse(ctx.sweepTimestamp) || Date.now();\nconst existingByDriver = new Map(existingCases.map(c => [txt(c.driverId), c]));\nconst runners = rawRunners.map(r => ({\n  runnerId: txt(r.runnerId),\n  runnerName: txt(r.runnerName),\n  phone: txt(r.phone),\n  email: txt(r.email),\n  primaryHub: txt(r.primaryHub),\n  zoneCoverage: txt(r.zoneCoverage),\n  startingLoad: num(r.activeCaseLoad),\n  currentLoad: num(r.activeCaseLoad),\n  maxDailyLoad: Math.max(1, num(r.maxDailyLoad || 5)),\n  recoveredCount: num(r.recoveredCount),\n  isOnShift: Boolean(r.isOnShift === true || String(r.isOnShift).toLowerCase() === \"true\"),\n}));\nconst runnerMap = new Map(runners.map(r => [r.runnerId, r]));\nconst heldByDriver = new Map();\nfor (const v of fleet) {\n  if (txt(v.status) === \"Rented\" && txt(v.driver_assigned)) {\n    heldByDriver.set(txt(v.driver_assigned), v);\n  }\n}\nconst scopeHub = txt(ctx.focusHub);\nconst filterAllHubs = !scopeHub || scopeHub.startsWith(\"All Hubs\");\nconst minDays = Math.max(0, num(ctx.minOverdueDays));\nconst cooldownHrs = Math.max(0, num(ctx.cooldownHours));\nlet skippedCooldownCount = 0;\nlet totalAtRiskDuesInr = 0;\nlet scootersHeldCount = 0;\nlet slaBreachedCount = 0;\nconst actionableCases = [];\nconst candidates = drivers\n  .filter(d => {\n    const hubOk = filterAllHubs || txt(d.hub) === scopeHub;\n    const dues = num(d.outstanding_dues_inr);\n    const days = num(d.days_inactive);\n    return hubOk && dues > 0 && days >= minDays;\n  })\n  .map(d => {\n    const driverId = txt(d.driver_id);\n    const held = heldByDriver.get(driverId) || null;\n    const dues = num(d.outstanding_dues_inr);\n    const days = num(d.days_inactive);\n    const riskScore = Math.min(100, Math.round((held ? 40 : 10) + Math.min(days, 20) * 2 + Math.min(dues / 200, 30)));\n    return { d, driverId, held, dues, days, riskScore };\n  })\n  .sort((a, b) => b.riskScore - a.riskScore || b.dues - a.dues);\nfor (const item of candidates) {\n  const { d, driverId, held, dues, days, riskScore } = item;\n  const caseId = \"REC-\" + driverId;\n  const prev = existingByDriver.get(driverId) || null;\n  const prevStage = prev ? txt(prev.recoveryStage) : \"\";\n  if (prev && (prevStage === \"RECOVERED\" || prevStage === \"SETTLED\") && !held) continue;\n  totalAtRiskDuesInr += dues;\n  if (held) scootersHeldCount += 1;\n  let recoveryStage = \"STAGE_1_NUDGE\";\n  if (days >= 10 || (held && days >= 7) || (dues >= 4500 && days >= 7)) {\n    recoveryStage = \"STAGE_4_IOT_LOCK_DISPATCH\";\n  } else if (days >= 7 || dues >= 3000) {\n    recoveryStage = \"STAGE_3_HUB_ESCALATION\";\n  } else if (days >= 5 || dues >= 1500) {\n    recoveryStage = \"STAGE_2_WARNING\";\n  }\n  const prevTouchMs = prev && prev.lastTouchAt ? Date.parse(prev.lastTouchAt) : 0;\n  const hoursSinceLastTouch = prevTouchMs > 0 ? (nowMs - prevTouchMs) / 3600000 : 9999;\n  let slaStatus = \"ON_TRACK\";\n  if (recoveryStage === \"STAGE_3_HUB_ESCALATION\" || recoveryStage === \"STAGE_4_IOT_LOCK_DISPATCH\") {\n    if (prev && hoursSinceLastTouch >= 24) {\n      slaStatus = \"SLA_BREACHED\";\n      slaBreachedCount += 1;\n    } else if (recoveryStage === \"STAGE_4_IOT_LOCK_DISPATCH\") {\n      slaStatus = \"SLA_WARNING\";\n    }\n  }\n  const stageUnchanged = prev && prevStage === recoveryStage;\n  if (stageUnchanged && slaStatus !== \"SLA_BREACHED\" && cooldownHrs > 0 && hoursSinceLastTouch < cooldownHrs) {\n    skippedCooldownCount += 1;\n    continue;\n  }\n  const needsRunner = recoveryStage === \"STAGE_3_HUB_ESCALATION\" || recoveryStage === \"STAGE_4_IOT_LOCK_DISPATCH\";\n  let assignedRunnerId = prev ? txt(prev.assignedRunnerId) : \"\";\n  let assignedRunnerName = prev ? txt(prev.assignedRunnerName) : \"\";\n  if (needsRunner) {\n    const existingRunner = assignedRunnerId ? runnerMap.get(assignedRunnerId) : null;\n    const keepExisting = existingRunner && existingRunner.isOnShift;\n    if (!keepExisting) {\n      const hubMatch = runners.filter(r => r.isOnShift && r.primaryHub === txt(d.hub) && r.currentLoad < r.maxDailyLoad).sort((a, b) => a.currentLoad - b.currentLoad || b.recoveredCount - a.recoveredCount);\n      const fallback = runners.filter(r => r.isOnShift && r.currentLoad < r.maxDailyLoad).sort((a, b) => a.currentLoad - b.currentLoad || b.recoveredCount - a.recoveredCount);\n      const chosen = hubMatch[0] || fallback[0] || null;\n      if (chosen) {\n        assignedRunnerId = chosen.runnerId;\n        assignedRunnerName = chosen.runnerName;\n        chosen.currentLoad += 1;\n      } else {\n        assignedRunnerId = \"UNASSIGNED\";\n        assignedRunnerName = \"Escalation Queue (Hub Lead)\";\n      }\n    }\n  } else if (!assignedRunnerId) {\n    assignedRunnerId = \"AUTO_WHATSAPP\";\n    assignedRunnerName = \"Automated Dunning Desk\";\n  }\n  let iotLockStatus = prev ? txt(prev.iotLockStatus) : \"NOT_REQUIRED\";\n  if (recoveryStage === \"STAGE_4_IOT_LOCK_DISPATCH\" && held && iotLockStatus !== \"AUTHORIZED\") {\n    iotLockStatus = \"PENDING_APPROVAL\";\n  } else if (!held && iotLockStatus !== \"AUTHORIZED\") {\n    iotLockStatus = \"NOT_REQUIRED\";\n  }\n  const nextTouchCount = (prev ? num(prev.touchCount) : 0) + 1;\n  actionableCases.push({\n    caseId,\n    driverId,\n    driverName: txt(d.name),\n    phone: txt(d.phone),\n    hub: txt(d.hub),\n    driverStatus: txt(d.status),\n    lastRideDate: txt(d.last_ride_date),\n    vehicleId: held ? txt(held.vehicle_id) : \"NONE\",\n    vehicleBatteryPct: held ? num(held.battery_health_pct) : null,\n    vehicleOdometerKm: held ? num(held.odometer_km) : null,\n    daysOverdue: days,\n    outstandingDuesInr: dues,\n    recoveryStage,\n    iotLockStatus,\n    touchCount: nextTouchCount,\n    riskScore,\n    assignedRunnerId,\n    assignedRunnerName,\n    slaStatus,\n    hoursSinceLastTouch: Math.round(hoursSinceLastTouch),\n    isNewCase: !prev,\n  });\n}\nconst runnersToUpdate = runners.filter(r => r.currentLoad !== r.startingLoad).map(r => ({\n  runnerId: r.runnerId,\n  runnerName: r.runnerName,\n  primaryHub: r.primaryHub,\n  previousLoad: r.startingLoad,\n  newActiveCaseLoad: r.currentLoad,\n}));\nconst isFormTrigger = txt(ctx.triggerSource).includes(\"Form\");\nif (actionableCases.length === 0 && !isFormTrigger) return [];\nreturn [{\n  json: {\n    context: ctx,\n    hasActionableCases: actionableCases.length > 0,\n    totals: {\n      actionableCount: actionableCases.length,\n      stage4CriticalCount: actionableCases.filter(c => c.recoveryStage === \"STAGE_4_IOT_LOCK_DISPATCH\").length,\n      stage3EscalationCount: actionableCases.filter(c => c.recoveryStage === \"STAGE_3_HUB_ESCALATION\").length,\n      scootersHeldCount,\n      totalAtRiskDuesInr,\n      slaBreachedCount,\n      skippedCooldownCount,\n    },\n    cases: actionableCases,\n    runnersToUpdate,\n    runnersSnapshot: runners,\n  },\n}];"
+      },
+      "id": "e62c9865-f987-49ab-ac01-2d406f4477b9",
+      "name": "Score Cases And Assign Runners",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        416
+      ],
+      "notes": "Multi-source join across Google Sheets + Data Tables; enforces cooldowns, SLA breach timing, and least-loaded hub runner balance."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "has-cases",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ $(\"Score Cases And Assign Runners\").item.json.hasActionableCases }}",
+              "rightValue": false
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "f0850ffc-d763-4e55-bae3-b04e74a323ce",
+      "name": "Has Actionable Cases",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1024,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Draft Smart EV recovery scripts and runner field tactics for ALL prioritized cases below.\nSweep Context: {{ $(\"Score Cases And Assign Runners\").first().json.context.toJsonString() }}\nTotals: {{ $(\"Score Cases And Assign Runners\").first().json.totals.toJsonString() }}\nCases List:\n{{ $(\"Score Cases And Assign Runners\").first().json.cases.toJsonString() }}\nField Runners Roster:\n{{ $(\"Score Cases And Assign Runners\").first().json.runnersSnapshot.toJsonString() }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are the Head of Fleet Recovery & Field Collections for Smart EV Rentals (Kapashera GGN & Gurugram Main GGN).\nYou must generate practical, grounded operational plans for every case in Cases List, returning one entry per case_id.\nRules per stage:\n1. STAGE_1_NUDGE (P4_NUDGE): Friendly, respectful Hinglish WhatsApp message reminding the rider of pending dues (exact INR) and easy UPI/hub deposit.\n2. STAGE_2_WARNING (P3_WARNING): Firm Hinglish notice citing overdue days, late fee risk, and asking them to clear dues or visit Kapashera/Gurugram Main hub today.\n3. STAGE_3_HUB_ESCALATION (P2_HUB_CALL): Serious Hinglish message warning of hub escalation/guarantor verification + crisp runner call/visit brief.\n4. STAGE_4_IOT_LOCK_DISPATCH (P1_IOT_LOCK): Urgent Hinglish final warning mentioning remote IoT vehicle immobilizer & asset pickup (cite exact vehicleId if != NONE), plus concrete tactical brief for the assigned field runner (focus on battery/charger recovery & safe handover). Recommend RECOMMEND_IMMEDIATE_LOCK whenever vehicleId != \"NONE\" and stage is STAGE_4_IOT_LOCK_DISPATCH.\nNever invent case IDs, names, dues, or vehicle plates. Keep each Hinglish WhatsApp message under 280 characters so wa.me URLs stay clean. Return raw JSON matching the exact schema with no markdown code fences."
+        }
+      },
+      "id": "1204a0ba-4951-4ab3-a062-e2183bb8d44d",
+      "name": "Smart EV Recovery Strategist",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1808,
+        320
+      ],
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "options": {
+          "maxOutputTokens": 4096,
+          "temperature": 0.2
+        }
+      },
+      "id": "f5e70505-256c-4862-b0fa-f749a45ae9b3",
+      "name": "Gemini Recovery Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1776,
+        544
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "YOUR_GEMINI_CREDENTIAL_ID",
+          "name": "Google Gemini(PaLM) Api account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\"type\":\"object\",\"properties\":{\"ops_headline\":{\"type\":\"string\"},\"runner_dispatch_summary\":{\"type\":\"string\"},\"case_strategies\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"case_id\":{\"type\":\"string\"},\"priority_tag\":{\"type\":\"string\",\"enum\":[\"P1_IOT_LOCK\",\"P2_HUB_CALL\",\"P3_WARNING\",\"P4_NUDGE\"]},\"hinglish_whatsapp_message\":{\"type\":\"string\"},\"runner_field_brief\":{\"type\":\"string\"},\"iot_lock_recommendation\":{\"type\":\"string\",\"enum\":[\"RECOMMEND_IMMEDIATE_LOCK\",\"STANDBY\",\"NOT_NEEDED\"]}},\"required\":[\"case_id\",\"priority_tag\",\"hinglish_whatsapp_message\",\"runner_field_brief\",\"iot_lock_recommendation\"]}}},\"required\":[\"ops_headline\",\"runner_dispatch_summary\",\"case_strategies\"]}",
+        "autoFix": true,
+        "customizeRetryPrompt": true,
+        "prompt": "Instructions:\n--------------\n{instructions}\n--------------\nCompletion:\n--------------\n{completion}\n--------------\nError:\n--------------\n{error}\n--------------\nReturn valid raw JSON matching the exact schema. DO NOT wrap in markdown code fences."
+      },
+      "id": "2625a3b0-41ac-48e6-8d5e-2176054ea7ae",
+      "name": "Structured Recovery Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1904,
+        544
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "maxOutputTokens": 4096,
+          "temperature": 0
+        }
+      },
+      "id": "06506008-ea55-4c3c-98f8-2d988f89e525",
+      "name": "Gemini Recovery Fixer",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1984,
+        752
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "YOUR_GEMINI_CREDENTIAL_ID",
+          "name": "Google Gemini(PaLM) Api account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const payload = $(\"Score Cases And Assign Runners\").first().json;\nconst rawOut = $(\"Smart EV Recovery Strategist\").first().json.output;\nconst ai = typeof rawOut === \"string\" ? JSON.parse(rawOut) : (rawOut || {});\nconst stratById = new Map((ai.case_strategies || []).map(s => [String(s.case_id || \"\").trim(), s]));\nconst enrichedCases = (payload.cases || []).map(c => {\n  const s = stratById.get(c.caseId) || {};\n  const fallbackScript = `Namaste ${c.driverName}, Smart EV ${c.hub} reminder: aapka Rs.${c.outstandingDuesInr} (${c.daysOverdue}d) pending hai${c.vehicleId !== \"NONE\" ? \" (EV \" + c.vehicleId + \")\" : \"\"}. Kripya aaj clear karein.`;\n  const hinglishScript = String(s.hinglish_whatsapp_message || fallbackScript).trim();\n  const digits = String(c.phone || \"\").replace(/[^0-9]/g, \"\");\n  const waPhone = digits.length === 10 ? \"91\" + digits : digits;\n  const waLink = waPhone ? `https://wa.me/${waPhone}?text=${encodeURIComponent(hinglishScript)}` : \"\";\n  const iotRecommendation = String(s.iot_lock_recommendation || (c.recoveryStage === \"STAGE_4_IOT_LOCK_DISPATCH\" && c.vehicleId !== \"NONE\" ? \"RECOMMEND_IMMEDIATE_LOCK\" : \"NOT_NEEDED\"));\n  const priorityTag = String(s.priority_tag || (c.recoveryStage === \"STAGE_4_IOT_LOCK_DISPATCH\" ? \"P1_IOT_LOCK\" : \"P2_HUB_CALL\"));\n  const runnerBrief = String(s.runner_field_brief || \"Verify last hub check-in, call rider & guarantor, and update Field Console.\");\n  const actionSummary = `[${c.recoveryStage}] Touch #${c.touchCount} -> ${c.assignedRunnerName} (${priorityTag})`;\n  return {\n    ...c,\n    priorityTag,\n    hinglishScript,\n    runnerBrief,\n    iotRecommendation,\n    waLink,\n    lastActionSummary: actionSummary,\n    lastTouchAt: payload.context.sweepTimestamp,\n    dossierObj: {\n      priorityTag,\n      runnerBrief,\n      iotRecommendation,\n      waLink,\n      vehicleBatteryPct: c.vehicleBatteryPct,\n      vehicleOdometerKm: c.vehicleOdometerKm,\n      lastRideDate: c.lastRideDate,\n      driverStatus: c.driverStatus,\n    },\n  };\n});\nreturn [{\n  json: {\n    context: payload.context,\n    totals: payload.totals,\n    aiSummary: {\n      opsHeadline: ai.ops_headline || \"Smart EV Delinquent Recovery Sweep Complete\",\n      runnerDispatchSummary: ai.runner_dispatch_summary || \"Prioritize Stage 4 unreturned EVs first.\",\n    },\n    cases: enrichedCases,\n    runnersToUpdate: payload.runnersToUpdate || [],\n  },\n}];"
+      },
+      "id": "765bfaf2-f1b1-46f6-bd28-a8887c210a27",
+      "name": "Merge AI Briefs With Case Records",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2272,
+        320
+      ],
+      "notes": "Combines deterministic scoring and runner assignments with Gemini Hinglish messages and field tactics; builds wa.me links."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "dry-run-flag",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ $(\"Normalize Sweep Context\").first().json.isDryRun }}",
+              "rightValue": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f626176c-bb75-4d3a-95fc-fa2f8319c594",
+      "name": "Is Dry Run",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2496,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $(\"Normalize Sweep Context\").first().json.opsEmail }}",
+        "subject": "={{ ($(\"Normalize Sweep Context\").first().json.isDryRun ? \"[DRY RUN] \" : \"\") + \"[RECOVERY] Smart EV Ops Dispatch (\" + $(\"Merge AI Briefs With Case Records\").first().json.totals.stage4CriticalCount + \" P1 Locks, Rs.\" + Number($(\"Merge AI Briefs With Case Records\").first().json.totals.totalAtRiskDuesInr || 0).toLocaleString(\"en-IN\") + \" At Risk)\" }}",
+        "message": "={{ (() => {\n  const d = $(\"Merge AI Briefs With Case Records\").first().json;\n  const ctx = d.context || {};\n  const t = d.totals || {};\n  const ai = d.aiSummary || {};\n  const cases = d.cases || [];\n  const esc = (s) => String(s ?? \"\").replace(/&/g, \"&amp;\").replace(/</g, \"&lt;\").replace(/>/g, \"&gt;\").replace(/\"/g, \"&quot;\");\n  const inr = (n) => \"&#8377;\" + Number(n || 0).toLocaleString(\"en-IN\");\n  const stageBadge = (st) => {\n    if (st === \"STAGE_4_IOT_LOCK_DISPATCH\") return \"<span style=\\\"background:#FEE2E2;color:#B91C1C;padding:2px 8px;border-radius:999px;font-weight:700;font-size:11px;\\\">STAGE 4: LOCK/PICKUP</span>\";\n    if (st === \"STAGE_3_HUB_ESCALATION\") return \"<span style=\\\"background:#FFEDD5;color:#C2410C;padding:2px 8px;border-radius:999px;font-weight:700;font-size:11px;\\\">STAGE 3: HUB CALL</span>\";\n    if (st === \"STAGE_2_WARNING\") return \"<span style=\\\"background:#FEF3C7;color:#B45309;padding:2px 8px;border-radius:999px;font-weight:700;font-size:11px;\\\">STAGE 2: WARNING</span>\";\n    return \"<span style=\\\"background:#E0F2FE;color:#0369A1;padding:2px 8px;border-radius:999px;font-weight:700;font-size:11px;\\\">STAGE 1: NUDGE</span>\";\n  };\n  const rowsHtml = cases.map(c => `\n    <tr>\n      <td style=\"padding:10px 8px;border-bottom:1px solid #E2E8F0;vertical-align:top;\"><strong>${esc(c.driverName)}</strong><br/><span style=\"font-size:11px;color:#64748B;\">${esc(c.driverId)} &bull; ${esc(c.hub)}</span><br/><span style=\"font-size:11px;color:#334155;\">${esc(c.phone)}</span></td>\n      <td style=\"padding:10px 8px;border-bottom:1px solid #E2E8F0;vertical-align:top;\"><div style=\"color:#DC2626;font-weight:700;\">${inr(c.outstandingDuesInr)} (${esc(c.daysOverdue)}d)</div><div style=\"font-size:11px;margin-top:3px;\">EV: <strong>${esc(c.vehicleId)}</strong></div><div style=\"font-size:11px;color:#475569;\">Risk: ${esc(c.riskScore)}/100 &bull; ${esc(c.slaStatus)}</div></td>\n      <td style=\"padding:10px 8px;border-bottom:1px solid #E2E8F0;vertical-align:top;\">${stageBadge(c.recoveryStage)}<div style=\"font-size:12px;margin-top:5px;\"><strong>${esc(c.assignedRunnerName)}</strong><br/><span style=\"font-size:11px;color:#475569;\">${esc(c.runnerBrief)}</span></div></td>\n      <td style=\"padding:10px 8px;border-bottom:1px solid #E2E8F0;vertical-align:top;\"><div style=\"font-size:11px;color:#334155;background:#F8FAFC;padding:6px 8px;border-radius:6px;border:1px solid #E2E8F0;\">${esc(c.hinglishScript)}</div>${c.waLink ? `<div style=\"margin-top:6px;\"><a href=\"${esc(c.waLink)}\" style=\"display:inline-block;background:#16A34A;color:#FFFFFF;font-size:11px;font-weight:700;text-decoration:none;padding:5px 10px;border-radius:5px;\">Send WhatsApp &#8599;</a></div>` : \"\"}</td>\n    </tr>`).join(\"\");\n  return `<div style=\"font-family:Arial,Helvetica,sans-serif;max-width:780px;margin:0 auto;background:#F1F5F9;padding:16px;color:#0F172A;\">\n    <div style=\"background:#0F172A;color:#FFFFFF;padding:20px 24px;border-radius:10px 10px 0 0;\">\n      <div style=\"font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#38BDF8;font-weight:700;\">Smart EV Delinquent Asset Recovery &amp; Runner Dispatch ${ctx.isDryRun ? \"(DRY RUN PREVIEW)\" : \"\"}</div>\n      <h1 style=\"margin:6px 0;font-size:20px;\">${esc(ai.opsHeadline)}</h1>\n      <div style=\"font-size:12px;color:#CBD5E1;\">${esc(ctx.sweepDisplayTime)} &bull; Scope: ${esc(ctx.focusHub)} &bull; ${esc(ctx.triggerSource)}</div>\n      <div style=\"margin-top:14px;\"><a href=\"http://localhost:5678/webhook/recovery-console\" style=\"display:inline-block;background:#0284C7;color:#FFFFFF;font-weight:700;font-size:13px;padding:10px 18px;border-radius:6px;text-decoration:none;\">Open Live Field Runner Console &#8594;</a></div>\n    </div>\n    <div style=\"background:#FFFFFF;padding:20px 24px;border:1px solid #E2E8F0;border-top:none;border-radius:0 0 10px 10px;\">\n      <p style=\"font-size:14px;color:#334155;margin-top:0;\">${esc(ai.runnerDispatchSummary)}</p>\n      <table style=\"width:100%;border-collapse:separate;border-spacing:8px;margin:12px -8px;\"><tr>\n        <td style=\"width:25%;background:#FEF2F2;padding:10px;border-radius:8px;text-align:center;\"><div style=\"font-size:11px;color:#991B1B;\">P1 IOT LOCK / PICKUP</div><div style=\"font-size:20px;font-weight:700;color:#DC2626;\">${esc(t.stage4CriticalCount)}</div></td>\n        <td style=\"width:25%;background:#FFF7ED;padding:10px;border-radius:8px;text-align:center;\"><div style=\"font-size:11px;color:#9A3412;\">SCOOTERS IN FIELD</div><div style=\"font-size:20px;font-weight:700;color:#EA580C;\">${esc(t.scootersHeldCount)}</div></td>\n        <td style=\"width:25%;background:#FFFBEB;padding:10px;border-radius:8px;text-align:center;\"><div style=\"font-size:11px;color:#92400E;\">AT-RISK DUES</div><div style=\"font-size:20px;font-weight:700;color:#D97706;\">${inr(t.totalAtRiskDuesInr)}</div></td>\n        <td style=\"width:25%;background:#F8FAFC;padding:10px;border-radius:8px;text-align:center;\"><div style=\"font-size:11px;color:#475569;\">SLA BREACHES</div><div style=\"font-size:20px;font-weight:700;color:#0F172A;\">${esc(t.slaBreachedCount)}</div></td>\n      </tr></table>\n      <h3 style=\"font-size:15px;border-bottom:2px solid #E2E8F0;padding-bottom:6px;\">Prioritized Recovery Queue (${cases.length} Actionable, ${esc(t.skippedCooldownCount)} In Cooldown)</h3>\n      <table style=\"width:100%;border-collapse:collapse;font-size:12px;\"><thead><tr style=\"background:#F1F5F9;text-align:left;color:#475569;\"><th style=\"padding:8px;\">Rider</th><th style=\"padding:8px;\">Risk &amp; EV</th><th style=\"padding:8px;\">Stage &amp; Runner</th><th style=\"padding:8px;\">Hinglish WhatsApp Script</th></tr></thead><tbody>${rowsHtml}</tbody></table>\n    </div></div>`;\n})() }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "Smart EV Recovery Dispatch"
+        }
+      },
+      "id": "108dec66-51a5-4cd7-8799-085a78e75c4f",
+      "name": "Email Recovery Dispatch Packet",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        3392,
+        672
+      ],
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "webhookId": "db35feda-e20d-40b3-97b0-b67e2df59a02",
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "cases",
+        "options": {}
+      },
+      "id": "f19db222-8d19-444f-9ae2-6d19f6c64c35",
+      "name": "Split Out Cases",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        2896,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_RECOVERY_CASES_TABLE_ID",
+          "cachedResultName": "Recovery Cases"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "caseId",
+              "keyValue": "={{ $(\"Split Out Cases\").item.json.caseId }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "caseId": "={{ $(\"Split Out Cases\").item.json.caseId }}",
+            "driverId": "={{ $(\"Split Out Cases\").item.json.driverId }}",
+            "driverName": "={{ $(\"Split Out Cases\").item.json.driverName }}",
+            "phone": "={{ $(\"Split Out Cases\").item.json.phone }}",
+            "hub": "={{ $(\"Split Out Cases\").item.json.hub }}",
+            "vehicleId": "={{ $(\"Split Out Cases\").item.json.vehicleId }}",
+            "daysOverdue": "={{ $(\"Split Out Cases\").item.json.daysOverdue }}",
+            "outstandingDuesInr": "={{ $(\"Split Out Cases\").item.json.outstandingDuesInr }}",
+            "recoveryStage": "={{ $(\"Split Out Cases\").item.json.recoveryStage }}",
+            "iotLockStatus": "={{ $(\"Split Out Cases\").item.json.iotLockStatus }}",
+            "touchCount": "={{ $(\"Split Out Cases\").item.json.touchCount }}",
+            "riskScore": "={{ $(\"Split Out Cases\").item.json.riskScore }}",
+            "assignedRunnerId": "={{ $(\"Split Out Cases\").item.json.assignedRunnerId }}",
+            "assignedRunnerName": "={{ $(\"Split Out Cases\").item.json.assignedRunnerName }}",
+            "slaStatus": "={{ $(\"Split Out Cases\").item.json.slaStatus }}",
+            "hinglishScript": "={{ $(\"Split Out Cases\").item.json.hinglishScript }}",
+            "lastActionSummary": "={{ $(\"Split Out Cases\").item.json.lastActionSummary }}",
+            "dossierJson_object": "={{ JSON.stringify($(\"Split Out Cases\").item.json.dossierObj || {}) }}",
+            "lastTouchAt": "={{ $(\"Split Out Cases\").item.json.lastTouchAt }}"
+          },
+          "schema": [
+            {
+              "id": "caseId",
+              "displayName": "caseId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "driverId",
+              "displayName": "driverId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "driverName",
+              "displayName": "driverName",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "hub",
+              "displayName": "hub",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "vehicleId",
+              "displayName": "vehicleId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "daysOverdue",
+              "displayName": "daysOverdue",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "outstandingDuesInr",
+              "displayName": "outstandingDuesInr",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "recoveryStage",
+              "displayName": "recoveryStage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "iotLockStatus",
+              "displayName": "iotLockStatus",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "touchCount",
+              "displayName": "touchCount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "riskScore",
+              "displayName": "riskScore",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "assignedRunnerId",
+              "displayName": "assignedRunnerId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "assignedRunnerName",
+              "displayName": "assignedRunnerName",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "slaStatus",
+              "displayName": "slaStatus",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "hinglishScript",
+              "displayName": "hinglishScript",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "lastActionSummary",
+              "displayName": "lastActionSummary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "dossierJson_object",
+              "displayName": "dossierJson_object",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "lastTouchAt",
+              "displayName": "lastTouchAt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "bc0f7585-ac5b-4f93-9a69-29afa7d40e00",
+      "name": "Upsert Recovery Case State",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3120,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $(\"Normalize Sweep Context\").first().json.opsEmail }}",
+        "subject": "={{ \"[OK] Smart EV Recovery Sweep: 0 New Escalations (\" + $(\"Score Cases And Assign Runners\").first().json.totals.skippedCooldownCount + \" inside cooldown)\" }}",
+        "message": "={{ (() => {\n  const ctx = $(\"Normalize Sweep Context\").first().json;\n  const skipped = $(\"Score Cases And Assign Runners\").first().json.totals.skippedCooldownCount || 0;\n  return `<div style=\"font-family:Arial,sans-serif;max-width:600px;padding:18px;border:1px solid #CBD5E1;border-radius:8px;background:#F8FAFC;\">` +\n    `<h2 style=\"margin:0 0 8px 0;color:#0F172A;\">No New Recovery Touches Needed</h2>` +\n    `<p style=\"color:#334155;\">All delinquent drivers matching scope <strong>${ctx.focusHub}</strong> were already processed within the ${ctx.cooldownHours}h cooldown window (${skipped} skipped to prevent duplicate spam).</p>` +\n    `<p><a href=\"http://localhost:5678/webhook/recovery-console\" style=\"display:inline-block;padding:10px 16px;background:#0F172A;color:#FFF;text-decoration:none;border-radius:6px;\">Open Field Runner Console</a></p>` +\n    `<p style=\"font-size:12px;color:#64748B;\">Tip: Set Cooldown Window = 0 in the On-Demand Form to force a full demo refresh.</p></div>`;\n})() }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "Smart EV Recovery Dispatch"
+        }
+      },
+      "id": "ee9af7b2-00f4-46f6-9145-9aefdcefdc9c",
+      "name": "Email Cooldown Status Notice",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1712,
+        1040
+      ],
+      "executeOnce": true,
+      "webhookId": "8532c9d6-bd7d-4c22-b146-a109e45cb73d",
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "runnersToUpdate",
+        "options": {}
+      },
+      "id": "549d60ca-c7a8-40a5-9434-cce6844f0f82",
+      "name": "Split Out Runners",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        2992,
+        992
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_FIELD_RUNNERS_TABLE_ID",
+          "cachedResultName": "Field Runners"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "runnerId",
+              "keyValue": "={{ $(\"Split Out Runners\").item.json.runnerId }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "activeCaseLoad": "={{ $(\"Split Out Runners\").item.json.newActiveCaseLoad }}"
+          },
+          "schema": [
+            {
+              "id": "activeCaseLoad",
+              "displayName": "activeCaseLoad",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c74bb7a6-4ad4-4cf9-9c60-4f59c75b7b32",
+      "name": "Update Runner Case Load",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3216,
+        992
+      ]
+    }
+  ],
+  "connections": {
+    "Daily Recovery Schedule": {
+      "main": [
+        [
+          {
+            "node": "Normalize Sweep Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Sweep Context": {
+      "main": [
+        [
+          {
+            "node": "Read Driver Roster",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Read Fleet Inventory",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Read Recovery Cases",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Read Field Runners",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "On-Demand Recovery Sweep": {
+      "main": [
+        [
+          {
+            "node": "Normalize Sweep Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Driver Roster": {
+      "main": [
+        [
+          {
+            "node": "Merge Sweep Sources",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Sweep Sources": {
+      "main": [
+        [
+          {
+            "node": "Score Cases And Assign Runners",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Fleet Inventory": {
+      "main": [
+        [
+          {
+            "node": "Merge Sweep Sources",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Read Recovery Cases": {
+      "main": [
+        [
+          {
+            "node": "Merge Sweep Sources",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Read Field Runners": {
+      "main": [
+        [
+          {
+            "node": "Merge Sweep Sources",
+            "type": "main",
+            "index": 3
+          }
+        ]
+      ]
+    },
+    "Score Cases And Assign Runners": {
+      "main": [
+        [
+          {
+            "node": "Has Actionable Cases",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Actionable Cases": {
+      "main": [
+        [
+          {
+            "node": "Smart EV Recovery Strategist",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Email Cooldown Status Notice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Recovery Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Smart EV Recovery Strategist",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Recovery Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Smart EV Recovery Strategist",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Recovery Fixer": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Structured Recovery Parser",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge AI Briefs With Case Records": {
+      "main": [
+        [
+          {
+            "node": "Is Dry Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Dry Run": {
+      "main": [
+        [
+          {
+            "node": "Email Recovery Dispatch Packet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Split Out Cases",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Split Out Runners",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Email Recovery Dispatch Packet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out Cases": {
+      "main": [
+        [
+          {
+            "node": "Upsert Recovery Case State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out Runners": {
+      "main": [
+        [
+          {
+            "node": "Update Runner Case Load",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Smart EV Recovery Strategist": {
+      "main": [
+        [
+          {
+            "node": "Merge AI Briefs With Case Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "errorWorkflow": "YOUR_ERROR_WORKFLOW_ID",
+    "timezone": "Asia/Kolkata",
+    "binaryMode": "separate"
+  },
+  "tags": [
+    "fleet ops",
+    "recovery",
+    "ai",
+    "smart ev"
+  ],
+  "description": "Scans Kapashera and Gurugram Main Google Sheets for overdue Smart EV riders, enforces cooldown and SLA rules in Recovery Cases Data Table, balances field runners, drafts Hinglish WhatsApp scripts via Gemini, and emails Ops dispatch packets."
+}

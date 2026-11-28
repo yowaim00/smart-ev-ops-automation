@@ -1,0 +1,15 @@
+date,hub,total_fleet,rented_out,idle,under_repair,revenue_collected_inr,pending_dues_inr,drivers_active,drivers_inactive
+2026-11-19,Kapashera (GGN),45,36,3,3,14108,1900,29,1
+2026-11-19,Gurugram Main (GGN),35,25,5,3,9391,16500,17,3
+2026-11-20,Kapashera (GGN),45,37,2,3,14746,2100,29,1
+2026-11-20,Gurugram Main (GGN),35,24,6,3,8810,19200,16,4
+2026-11-21,Kapashera (GGN),45,38,1,2,14885,1850,30,0
+2026-11-21,Gurugram Main (GGN),35,22,8,3,8283,22400,15,5
+2026-11-22,Kapashera (GGN),45,37,2,3,14741,2300,30,0
+2026-11-22,Gurugram Main (GGN),35,21,9,3,7552,25800,14,6
+2026-11-23,Kapashera (GGN),45,39,1,2,15302,2050,29,1
+2026-11-23,Gurugram Main (GGN),35,19,10,4,6856,28900,13,7
+2026-11-24,Kapashera (GGN),45,38,2,2,14945,2200,29,1
+2026-11-24,Gurugram Main (GGN),35,18,11,4,6538,31400,13,7
+2026-11-25,Kapashera (GGN),45,38,2,2,15108,2450,29,1
+2026-11-25,Gurugram Main (GGN),35,17,12,4,6171,33950,12,8

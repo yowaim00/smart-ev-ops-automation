@@ -1,0 +1,51 @@
+driver_id,name,phone,hub,status,join_date,last_ride_date,outstanding_dues_inr,days_inactive
+DRV-1001,Amit Kumar,+91-90000-00XXX,Kapashera (GGN),Active,2026-05-01,2026-11-25,0,0
+DRV-1002,Rahul Verma,+91-90000-00XXX,Kapashera (GGN),Active,2026-10-05,2026-11-25,0,0
+DRV-1003,Suresh Yadav,+91-90000-00XXX,Kapashera (GGN),Active,2026-08-10,2026-11-25,0,0
+DRV-1004,Vikramjeet Singh,+91-90000-00XXX,Kapashera (GGN),Active,2026-09-06,2026-11-25,0,0
+DRV-1005,Deepak Sharma,+91-90000-00XXX,Kapashera (GGN),Active,2026-04-21,2026-11-25,0,0
+DRV-1006,Manoj Tiwari,+91-90000-00XXX,Kapashera (GGN),Active,2026-05-13,2026-11-25,0,0
+DRV-1007,Rajesh Kumar,+91-90000-00XXX,Kapashera (GGN),Active,2026-10-03,2026-11-25,0,0
+DRV-1008,Sonu Yadav,+91-90000-00XXX,Kapashera (GGN),Active,2026-09-18,2026-11-25,0,0
+DRV-1009,Anil Chauhan,+91-90000-00XXX,Kapashera (GGN),Active,2026-08-13,2026-11-25,0,0
+DRV-1010,Pankaj Mishra,+91-90000-00XXX,Kapashera (GGN),Active,2026-05-21,2026-11-25,0,0
+DRV-1011,Rakesh Gupta,+91-90000-00XXX,Kapashera (GGN),Active,2026-04-11,2026-11-25,0,0
+DRV-1012,Sanjay Rawat,+91-90000-00XXX,Kapashera (GGN),Active,2026-08-16,2026-11-25,0,0
+DRV-1013,Karan Singh,+91-90000-00XXX,Kapashera (GGN),Active,2026-05-14,2026-11-25,0,0
+DRV-1014,Neeraj Kashyap,+91-90000-00XXX,Kapashera (GGN),Active,2026-03-18,2026-11-25,0,0
+DRV-1015,Dinesh Pal,+91-90000-00XXX,Kapashera (GGN),Active,2026-03-31,2026-11-25,0,0
+DRV-1016,Mohit Thakur,+91-90000-00XXX,Kapashera (GGN),Active,2026-04-16,2026-11-25,0,0
+DRV-1017,Vinod Solanki,+91-90000-00XXX,Kapashera (GGN),Active,2026-07-16,2026-11-25,0,0
+DRV-1018,Praveen Maurya,+91-90000-00XXX,Kapashera (GGN),Active,2026-09-02,2026-11-25,0,0
+DRV-1019,Tarun Bisht,+91-90000-00XXX,Kapashera (GGN),Active,2026-02-08,2026-11-25,0,0
+DRV-1020,Arjun Chauhan,+91-90000-00XXX,Kapashera (GGN),Active,2026-09-15,2026-11-25,0,0
+DRV-1021,Rameshwar Das,+91-90000-00XXX,Kapashera (GGN),Active,2026-07-06,2026-11-25,0,0
+DRV-1022,Harishankar Patel,+91-90000-00XXX,Kapashera (GGN),Active,2026-07-12,2026-11-25,0,0
+DRV-1023,Kuldeep Rana,+91-90000-00XXX,Kapashera (GGN),Active,2026-05-10,2026-11-25,0,0
+DRV-1024,Ajay Baisla,+91-90000-00XXX,Kapashera (GGN),Active,2026-03-19,2026-11-25,0,0
+DRV-1025,Naveen Hooda,+91-90000-00XXX,Kapashera (GGN),Active,2026-04-08,2026-11-25,0,0
+DRV-1026,Kamal Kishore,+91-90000-00XXX,Kapashera (GGN),Active,2026-05-27,2026-11-25,0,0
+DRV-1027,Mukesh Saini,+91-90000-00XXX,Kapashera (GGN),Active,2026-02-17,2026-11-24,380,1
+DRV-1028,Pawan Lohia,+91-90000-00XXX,Kapashera (GGN),Active,2026-09-21,2026-11-23,760,2
+DRV-1029,Ravinder Sehrawat,+91-90000-00XXX,Kapashera (GGN),Active,2026-03-13,2026-11-24,410,1
+DRV-1030,Ashok Negi,+91-90000-00XXX,Kapashera (GGN),Inactive,2026-05-17,2026-11-23,900,2
+DRV-1031,Jitendra Nagar,+91-90000-00XXX,Gurugram Main (GGN),Active,2026-04-14,2026-11-25,0,0
+DRV-1032,Sunil Tanwar,+91-90000-00XXX,Gurugram Main (GGN),Active,2026-09-30,2026-11-25,0,0
+DRV-1033,Lalit Chauhan,+91-90000-00XXX,Gurugram Main (GGN),Active,2026-03-28,2026-11-25,0,0
+DRV-1034,Nitin Bhardwaj,+91-90000-00XXX,Gurugram Main (GGN),Active,2026-09-21,2026-11-25,0,0
+DRV-1035,Yogesh Panwar,+91-90000-00XXX,Gurugram Main (GGN),Active,2026-03-04,2026-11-25,0,0
+DRV-1036,Satish Kaushik,+91-90000-00XXX,Gurugram Main (GGN),Active,2026-07-06,2026-11-25,0,0
+DRV-1037,Gaurav Malik,+91-90000-00XXX,Gurugram Main (GGN),Active,2026-06-17,2026-11-25,0,0
+DRV-1038,Sachin Dabas,+91-90000-00XXX,Gurugram Main (GGN),Active,2026-08-31,2026-11-25,0,0
+DRV-1039,Pradeep Tomar,+91-90000-00XXX,Gurugram Main (GGN),Active,2026-07-13,2026-11-25,0,0
+DRV-1040,Vikas Ahlawat,+91-90000-00XXX,Gurugram Main (GGN),Active,2026-04-23,2026-11-23,750,2
+DRV-1041,Shailesh Gautam,+91-90000-00XXX,Gurugram Main (GGN),Active,2026-04-15,2026-11-21,1500,4
+DRV-1042,Rohit Bansal,+91-90000-00XXX,Gurugram Main (GGN),Active,2026-05-09,2026-11-20,1950,5
+DRV-1043,Mandeep Gill,+91-90000-00XXX,Gurugram Main (GGN),Inactive,2026-05-28,2026-11-19,2300,6
+DRV-1044,Tushar Khatri,+91-90000-00XXX,Gurugram Main (GGN),Inactive,2026-08-31,2026-11-18,2900,7
+DRV-1045,Sonu Yadav,+91-90000-00XXX,Gurugram Main (GGN),Inactive,2026-07-06,2026-11-16,3850,9
+DRV-1046,Rajesh Kumar,+91-90000-00XXX,Gurugram Main (GGN),Inactive,2026-02-17,2026-11-14,5100,11
+DRV-1047,Vikramjeet Singh,+91-90000-00XXX,Gurugram Main (GGN),Inactive,2026-04-19,2026-11-11,6450,14
+DRV-1048,Narendra Bhati,+91-90000-00XXX,Gurugram Main (GGN),Churned,2026-03-10,2026-11-13,2600,12
+DRV-1049,Lokesh Solanki,+91-90000-00XXX,Gurugram Main (GGN),Churned,2026-08-14,2026-11-10,3100,15
+DRV-1050,Ankit Yadav,+91-90000-00XXX,Gurugram Main (GGN),Churned,2026-03-19,2026-11-07,3450,18

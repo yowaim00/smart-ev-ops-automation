@@ -1,0 +1,524 @@
+{
+  "name": "SmartE EV Fleet Inspection & Defect Triage Engine",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "SmartE EV Scooter Ground Inspection & Triage",
+        "formDescription": "Warehouse Fleet Operations Check. Fill out upon driver shift return or before vehicle dispatch.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Inspector / Supervisor Name",
+              "fieldName": "inspector_name",
+              "placeholder": "e.g. Rahul Sharma",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Warehouse / Hub Location",
+              "fieldType": "dropdown",
+              "fieldName": "hub_location",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Okhla Cluster Hub"
+                  },
+                  {
+                    "option": "Gurugram Central Hub"
+                  },
+                  {
+                    "option": "Noida Sector 62 Hub"
+                  },
+                  {
+                    "option": "Rohini North Hub"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Inspection Type",
+              "fieldType": "dropdown",
+              "fieldName": "inspection_type",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Inward (Return from Shift)"
+                  },
+                  {
+                    "option": "Outward (Pre-Dispatch to Driver)"
+                  },
+                  {
+                    "option": "Mid-Day Pitstop"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Scooter Number / Asset ID",
+              "fieldName": "vehicle_id",
+              "placeholder": "e.g. DL-01-EV-4821",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Driver ID or Phone",
+              "fieldName": "driver_id",
+              "placeholder": "e.g. DR-8821 / 9876543210",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Odometer (KM)",
+              "fieldType": "number",
+              "fieldName": "odometer_km",
+              "placeholder": "e.g. 14250",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Battery SoC (%)",
+              "fieldType": "number",
+              "fieldName": "battery_soc",
+              "placeholder": "e.g. 85",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Battery & BMS Condition",
+              "fieldType": "dropdown",
+              "fieldName": "battery_condition",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Pass (Normal / Charges Well)"
+                  },
+                  {
+                    "option": "Minor (Low Range / Fast Drain)"
+                  },
+                  {
+                    "option": "Critical (Overheating / Swelling / BMS Error Code)"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Brakes & Suspension",
+              "fieldType": "dropdown",
+              "fieldName": "brakes_condition",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Pass (Working Properly)"
+                  },
+                  {
+                    "option": "Minor (Loose Lever / Squeak)"
+                  },
+                  {
+                    "option": "Critical (Brake Failure / Severely Worn / Jammed)"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Tyres & Wheels",
+              "fieldType": "dropdown",
+              "fieldName": "tyre_condition",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Pass (Good Tread & Pressure)"
+                  },
+                  {
+                    "option": "Minor (Low Air Pressure)"
+                  },
+                  {
+                    "option": "Critical (Puncture / Bald Tyre / Rim Dent)"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Lights, Mirrors & Accessories",
+              "fieldType": "dropdown",
+              "fieldName": "lights_accessories",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Pass (All Intact & Functional)"
+                  },
+                  {
+                    "option": "Minor (Scratch / Loose Mirror)"
+                  },
+                  {
+                    "option": "Critical (Broken Headlight / Missing Charger / Missing Key)"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Ground Notes / Specific Complaints",
+              "fieldType": "textarea",
+              "fieldName": "damage_notes",
+              "placeholder": "Note any rattling noises, driver complaints, or specific damage..."
+            }
+          ]
+        },
+        "options": {
+          "buttonLabel": "Submit Inspection & Run AI Triage",
+          "respondWithOptions": {
+            "values": {
+              "formSubmittedText": "✅ Inspection recorded! AI safety analysis and bay routing are in progress."
+            }
+          }
+        }
+      },
+      "id": "0986ee0d-292a-4dec-8eda-3bccde182515",
+      "name": "SmartE Inspection Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        112
+      ],
+      "webhookId": "420c5955-bd22-4056-b915-490143cb7200"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.vehicle_id }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              },
+              "rightValue": ""
+            },
+            {
+              "leftValue": "={{ $json.inspector_name }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              },
+              "rightValue": ""
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "673d38e2-84d0-41ff-8fbf-054cda896d57",
+      "name": "Validate Input",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        224,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "inspected_at",
+              "name": "inspected_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            },
+            {
+              "id": "inspection_status",
+              "name": "inspection_status",
+              "value": "PENDING_AI_TRIAGE",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "0adb9343-f17c-4380-8438-1f0ab20d2f66",
+      "name": "Format Inspection Record",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        448,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Analyze this SmartE EV Scooter ground inspection:\n- Vehicle ID: {{ $json.vehicle_id }}\n- Hub: {{ $json.hub_location }}\n- Inspection Type: {{ $json.inspection_type }}\n- Driver: {{ $json.driver_id }}\n- Odometer: {{ $json.odometer_km }} KM\n- Battery SoC: {{ $json.battery_soc }}%\n- Battery Status: {{ $json.battery_condition }}\n- Brakes Status: {{ $json.brakes_condition }}\n- Tyres Status: {{ $json.tyre_condition }}\n- Lights/Accessories: {{ $json.lights_accessories }}\n- Ground Notes: {{ $json.damage_notes || 'None' }}\n\nEvaluate safety, determine whether the scooter MUST BE GROUNDED or if it is safe to rent, and assign the repair bay.\nReturn ONLY valid raw JSON with no markdown formatting:\n{\n  \"triage_tier\": \"CRITICAL_GROUND\" | \"ROUTINE_SERVICE\" | \"CLEARED_FOR_RENTAL\",\n  \"safety_risk_level\": \"High\" | \"Medium\" | \"Low\",\n  \"ground_reason\": \"Summary of primary safety hazard or clearance justification\",\n  \"assigned_bay\": \"Bay 1 (Heavy Repair / Battery Safety)\" | \"Bay 2 (Quick Service / Air / Minor Adjustments)\" | \"Staging Yard (Ready to Dispatch)\",\n  \"recommended_action\": \"Specific mechanical instructions for warehouse technician\",\n  \"estimated_turnaround_mins\": 15\n}",
+        "options": {
+          "systemMessage": "You are SmartE Fleet Operations AI. You inspect commercial 2-wheeler EVs (Hero Electric, Euler, Bounce, etc.) used by gig workers. Your highest priority is preventing accidents due to brake or battery failures while minimizing vehicle idle downtime."
+        }
+      },
+      "id": "ad77ff59-f730-4aed-95e5-177a625ab4bd",
+      "name": "AI Defect & Bay Triage Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        672,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "id": "60b1436b-caaf-41cf-9576-f47acd953efd",
+      "name": "Google Gemini",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        752,
+        336
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "YOUR_GEMINI_CREDENTIAL_ID",
+          "name": "Google Gemini(PaLM) Api account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst raw = $json.output || '';\nlet parsed = {};\ntry {\n  const clean = raw.replace(/```json/g, '').replace(/```/g, '').trim();\n  parsed = JSON.parse(clean);\n} catch (e) {\n  parsed = {\n    triage_tier: 'ROUTINE_SERVICE',\n    safety_risk_level: 'Medium',\n    ground_reason: raw.slice(0, 150),\n    assigned_bay: 'Bay 2 (Quick Service / Air / Minor Adjustments)',\n    recommended_action: 'Perform manual technician inspection',\n    estimated_turnaround_mins: 30\n  };\n}\n\nconst original = $('Format Inspection Record').item.json;\n\nreturn [{\n  json: {\n    ...original,\n    triage_tier: parsed.triage_tier || 'ROUTINE_SERVICE',\n    safety_risk_level: parsed.safety_risk_level || 'Medium',\n    ground_reason: parsed.ground_reason || '',\n    assigned_bay: parsed.assigned_bay || 'Bay 2',\n    recommended_action: parsed.recommended_action || '',\n    estimated_turnaround_mins: parsed.estimated_turnaround_mins || 30\n  }\n}];\n"
+      },
+      "id": "d48c12df-5ca7-40a2-b64d-f89a6cec8712",
+      "name": "Parse AI Output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1024,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "combinator": "or",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.triage_tier }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "CRITICAL_GROUND"
+            },
+            {
+              "leftValue": "={{ $json.safety_risk_level }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "High"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "6e409bdd-2be2-45cc-9d2e-a8f55ab1a231",
+      "name": "Is Vehicle Grounded?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1248,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "ops-alerts@example.com",
+        "subject": "=🚨 [CRITICAL ALERT] SmartE Scooter Grounded: {{ $json.vehicle_id }} at {{ $json.hub_location }}",
+        "message": "=\n<div style=\"font-family: Arial, sans-serif; max-width: 600px; border: 2px solid #e53e3e; border-radius: 8px; padding: 20px;\">\n  <h2 style=\"color: #e53e3e; margin-top: 0;\">⚠️ URGENT: Scooter Grounded for Safety</h2>\n  <p>A vehicle failed safety inspection and has been quarantined from rental dispatch.</p>\n  \n  <table style=\"width: 100%; border-collapse: collapse; margin: 15px 0;\">\n    <tr style=\"background: #f7fafc;\"><td style=\"padding: 8px; font-weight: bold;\">Vehicle Plate / ID:</td><td style=\"padding: 8px;\">{{ $json.vehicle_id }}</td></tr>\n    <tr><td style=\"padding: 8px; font-weight: bold;\">Warehouse Hub:</td><td style=\"padding: 8px;\">{{ $json.hub_location }}</td></tr>\n    <tr style=\"background: #f7fafc;\"><td style=\"padding: 8px; font-weight: bold;\">Inspector:</td><td style=\"padding: 8px;\">{{ $json.inspector_name }}</td></tr>\n    <tr><td style=\"padding: 8px; font-weight: bold;\">Driver ID:</td><td style=\"padding: 8px;\">{{ $json.driver_id }}</td></tr>\n    <tr style=\"background: #f7fafc;\"><td style=\"padding: 8px; font-weight: bold;\">Assigned Repair Bay:</td><td style=\"padding: 8px; color: #c53030; font-weight: bold;\">{{ $json.assigned_bay }}</td></tr>\n    <tr><td style=\"padding: 8px; font-weight: bold;\">Estimated Turnaround:</td><td style=\"padding: 8px;\">{{ $json.estimated_turnaround_mins }} Minutes</td></tr>\n  </table>\n\n  <div style=\"background: #fff5f5; border-left: 4px solid #e53e3e; padding: 12px; margin: 15px 0;\">\n    <strong>Grounding Reason:</strong> {{ $json.ground_reason }}<br/>\n    <strong>Technician Instructions:</strong> {{ $json.recommended_action }}\n  </div>\n\n  <p style=\"font-size: 12px; color: #718096;\">Generated automatically by SmartE Cluster Operations Engine via n8n.</p>\n</div>\n",
+        "options": {}
+      },
+      "id": "ef4624f0-035a-4147-8a3a-18823946b224",
+      "name": "Alert Workshop & Cluster Manager",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1472,
+        16
+      ],
+      "webhookId": "c1eeec00-315d-46e1-af93-d7e67e1e4da1",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\nreturn [{\n  json: {\n    audit_id: 'SMARTE-' + Math.floor(100000 + Math.random() * 900000),\n    timestamp: new Date().toISOString(),\n    vehicle_id: $json.vehicle_id,\n    hub: $json.hub_location,\n    status: $json.triage_tier,\n    assigned_bay: $json.assigned_bay,\n    est_downtime_mins: $json.estimated_turnaround_mins,\n    action: $json.recommended_action\n  }\n}];\n"
+      },
+      "id": "15df664c-7470-4292-91e4-a4673ce4b8ac",
+      "name": "Generate Ops Audit Record",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1696,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "dispatch_status",
+              "name": "dispatch_status",
+              "value": "READY_TO_RENT",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "9b5be9cb-52fb-410e-8370-2c65cb2d6949",
+      "name": "Log Cleared Staging",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1472,
+        208
+      ]
+    }
+  ],
+  "connections": {
+    "SmartE Inspection Form": {
+      "main": [
+        [
+          {
+            "node": "Validate Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Input": {
+      "main": [
+        [
+          {
+            "node": "Format Inspection Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Inspection Record": {
+      "main": [
+        [
+          {
+            "node": "AI Defect & Bay Triage Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Defect & Bay Triage Agent": {
+      "main": [
+        [
+          {
+            "node": "Parse AI Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Defect & Bay Triage Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse AI Output": {
+      "main": [
+        [
+          {
+            "node": "Is Vehicle Grounded?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Vehicle Grounded?": {
+      "main": [
+        [
+          {
+            "node": "Alert Workshop & Cluster Manager",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Cleared Staging",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert Workshop & Cluster Manager": {
+      "main": [
+        [
+          {
+            "node": "Generate Ops Audit Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Cleared Staging": {
+      "main": [
+        [
+          {
+            "node": "Generate Ops Audit Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "binaryMode": "separate"
+  },
+  "tags": [],
+  "description": "Automates ground vehicle safety inspections for SmartE EV 2-wheelers via mobile web form, uses Gemini AI to triage defects and route scooters to repair bays, and triggers critical email alerts for grounded vehicles."
+}

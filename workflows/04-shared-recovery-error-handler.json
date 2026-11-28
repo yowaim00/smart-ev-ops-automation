@@ -1,0 +1,171 @@
+{
+  "name": "Handle Smart EV automation errors",
+  "nodes": [
+    {
+      "id": "f59036d2-52ef-40d1-a935-a001b0e9f9cf",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "e6f2126e-b458-40ac-9bb1-746614417ab9",
+      "name": "Log Failure To Recovery Errors",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_RECOVERY_ERRORS_TABLE_ID",
+          "cachedResultName": "Recovery Errors"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "workflowName": "={{ $(\"Error Trigger\").item.json.workflow?.name || \"Unknown workflow\" }}",
+            "executionId": "={{ String($(\"Error Trigger\").item.json.execution?.id || \"unknown\") }}",
+            "failedNode": "={{ $(\"Error Trigger\").item.json.execution?.lastNodeExecuted || \"Unknown node\" }}",
+            "errorMessage": "={{ $(\"Error Trigger\").item.json.execution?.error?.message || \"Unhandled workflow error\" }}",
+            "executionUrl": "={{ $(\"Error Trigger\").item.json.execution?.url || \"\" }}",
+            "occurredAt": "={{ DateTime.fromMillis($(\"Error Trigger\").item.json.execution?.error?.timestamp || Date.now()).toISO() }}"
+          },
+          "schema": [
+            {
+              "id": "workflowName",
+              "displayName": "workflowName",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "executionId",
+              "displayName": "executionId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "failedNode",
+              "displayName": "failedNode",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "errorMessage",
+              "displayName": "errorMessage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "executionUrl",
+              "displayName": "executionUrl",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "occurredAt",
+              "displayName": "occurredAt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "9f37608c-878b-403c-8997-92cb9902d8ea",
+      "name": "Alert Ops On Automation Failure",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "authentication": "oAuth2",
+        "sendTo": "ops-alerts@example.com",
+        "subject": "={{ \"[ERROR] Smart EV Recovery Failure: \" + ($(\"Error Trigger\").item.json.workflow?.name || \"Workflow\") + \" (\" + ($(\"Error Trigger\").item.json.execution?.lastNodeExecuted || \"Node\") + \")\" }}",
+        "emailType": "html",
+        "message": "={{ (() => {\n  const payload = $(\"Error Trigger\").item.json || {};\n  const exec = payload.execution || {};\n  const wf = payload.workflow || {};\n  const err = exec.error || {};\n  const execUrl = String(exec.url || \"\");\n  const wfUrl = execUrl ? execUrl.split(\"/executions/\")[0] : \"\";\n  const ts = DateTime.fromMillis(err.timestamp || Date.now()).setZone(\"Asia/Kolkata\").toFormat(\"dd LLL yyyy HH:mm:ss\") + \" IST\";\n  const esc = (s) => String(s ?? \"\").replace(/&/g, \"&amp;\").replace(/</g, \"&lt;\").replace(/>/g, \"&gt;\");\n  return `<div style=\"font-family:Arial,sans-serif;max-width:640px;padding:16px;border:1px solid #FECACA;background:#FEF2F2;border-radius:8px;\">\n    <h2 style=\"margin:0 0 10px 0;color:#991B1B;\">Smart EV Recovery Automation Error</h2>\n    <p style=\"margin:4px 0;\"><strong>Workflow:</strong> ${esc(wf.name || \"Unknown\")} (<code>${esc(wf.id || \"\")}</code>)</p>\n    <p style=\"margin:4px 0;\"><strong>Failed Node:</strong> <code>${esc(exec.lastNodeExecuted || \"Unknown\")}</code></p>\n    <p style=\"margin:4px 0;\"><strong>Error:</strong> ${esc(err.message || \"Unhandled error\")}</p>\n    <p style=\"margin:4px 0;\"><strong>Time:</strong> ${esc(ts)}</p>\n    ${wfUrl ? `<p style=\"margin:10px 0 4px 0;\"><a href=\"${esc(wfUrl)}\">Open Workflow Editor</a></p>` : \"\"}\n    ${execUrl ? `<p style=\"margin:4px 0;\"><a href=\"${esc(execUrl)}\">Inspect Failed Execution (#${esc(exec.id || \"\")})</a></p>` : \"\"}\n  </div>`;\n})() }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "Smart EV Recovery Error Monitor"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "webhookId": "fbdb67c1-516b-4d5b-8ad0-d5b04dcc6adb",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Log Failure To Recovery Errors",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Failure To Recovery Errors": {
+      "main": [
+        [
+          {
+            "node": "Alert Ops On Automation Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "timezone": "Asia/Kolkata"
+  },
+  "tags": [
+    "fleet ops",
+    "recovery",
+    "smart ev"
+  ],
+  "description": "Logs unhandled Smart EV recovery workflow failures to the Recovery Errors Data Table and sends failure alert emails to Ops with direct workflow and execution URLs."
+}

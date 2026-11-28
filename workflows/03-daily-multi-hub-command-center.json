@@ -1,0 +1,786 @@
+{
+  "name": "Daily: run Smart EV multi-hub ops command center",
+  "nodes": [
+    {
+      "id": "db2daefd-344f-4692-b19e-8e027b285b66",
+      "name": "Daily Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        112
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 7,
+              "triggerAtMinute": 30
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "fbf04982-9260-4110-851e-f6c49b51f76a",
+      "name": "Normalize Trigger Context",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        272,
+        528
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "trigger_source",
+              "name": "trigger_source",
+              "value": "={{ $json.submittedAt ? \"On-Demand Executive Form\" : \"Scheduled 7:30 AM Briefing\" }}",
+              "type": "string"
+            },
+            {
+              "id": "focus_hub",
+              "name": "focus_hub",
+              "value": "={{ $json.focus_hub || \"All Hubs (GGN Cluster Overview)\" }}",
+              "type": "string"
+            },
+            {
+              "id": "priority_lens",
+              "name": "priority_lens",
+              "value": "={{ $json.priority_lens || \"Full Morning Ops Briefing\" }}",
+              "type": "string"
+            },
+            {
+              "id": "recipient_email",
+              "name": "recipient_email",
+              "value": "={{ ($json.recipient_email || \"ops-alerts@example.com\").trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "report_date",
+              "name": "report_date",
+              "value": "={{ $now.setZone(\"Asia/Kolkata\").toFormat(\"yyyy-MM-dd\") }}",
+              "type": "string"
+            },
+            {
+              "id": "report_display_time",
+              "name": "report_display_time",
+              "value": "={{ $now.setZone(\"Asia/Kolkata\").toFormat(\"cccc, dd LLL yyyy, hh:mm a\") + \" IST\" }}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "notes": "Unifies Scheduled Trigger and On-Demand Form inputs into a single stable contract consumed downstream."
+    },
+    {
+      "id": "f1002eca-11a7-49cf-bbc1-91d95bfe9456",
+      "name": "On-Demand Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        304
+      ],
+      "parameters": {
+        "authentication": "none",
+        "formTitle": "Smart EV Multi-Hub Ops Command Center",
+        "formDescription": "Gurugram Cluster Operations Intelligence Engine. Trigger an instant live briefing across Kapashera (GGN) and Gurugram Main (GGN) EV hubs.",
+        "responseMode": "onReceived",
+        "formFields": {
+          "values": [
+            {
+              "defaultValue": "All Hubs (GGN Cluster Overview)",
+              "fieldLabel": "Focus Territory / Hub",
+              "fieldName": "focus_hub",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "All Hubs (GGN Cluster Overview)"
+                  },
+                  {
+                    "option": "Kapashera (GGN)"
+                  },
+                  {
+                    "option": "Gurugram Main (GGN)"
+                  }
+                ]
+              },
+              "fieldType": "dropdown",
+              "requiredField": true
+            },
+            {
+              "defaultValue": "Full Morning Ops Briefing",
+              "fieldLabel": "Briefing Lens / Priority",
+              "fieldName": "priority_lens",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Full Morning Ops Briefing"
+                  },
+                  {
+                    "option": "Revenue Leakage & Overdue Dues"
+                  },
+                  {
+                    "option": "Fleet Utilization & Rebalancing"
+                  },
+                  {
+                    "option": "Repair Backlog & Battery Health"
+                  }
+                ]
+              },
+              "fieldType": "dropdown",
+              "requiredField": true
+            },
+            {
+              "defaultValue": "ops-alerts@example.com",
+              "fieldLabel": "Recipient Email (Regional Lead)",
+              "fieldName": "recipient_email",
+              "fieldType": "email",
+              "placeholder": "ops-alerts@example.com",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "appendAttribution": false,
+          "buttonLabel": "Run Cross-Hub AI Analysis",
+          "useWorkflowTimezone": true,
+          "respondWithOptions": {
+            "values": {
+              "respondWith": "text",
+              "formSubmittedText": "Live cross-hub analysis triggered! Gemini is auditing Google Sheets telemetry across both Gurugram hubs and sending the Executive Ops Brief to your inbox now."
+            }
+          }
+        }
+      },
+      "webhookId": "d986d860-4611-4503-9b1e-80595b531016"
+    },
+    {
+      "id": "8d1380fc-5b27-4feb-9450-d3457a06b807",
+      "name": "Read Fleet Inventory",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        496,
+        336
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "authentication": "oAuth2",
+        "documentId": {
+          "__rl": true,
+          "cachedResultName": "Untitled spreadsheet",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_FLEET_SPREADSHEET_ID/edit?usp=drivesdk",
+          "mode": "list",
+          "value": "YOUR_FLEET_SPREADSHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "cachedResultName": "Fleet Inventory",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_FLEET_SPREADSHEET_ID/edit#gid=905851502",
+          "mode": "list",
+          "value": 905851502
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "web-clint"
+        }
+      }
+    },
+    {
+      "id": "b15c517e-b6b3-45cd-857d-30217a4d71b5",
+      "name": "Merge Hub Datasets",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        720,
+        512
+      ],
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 3
+      }
+    },
+    {
+      "id": "e30095b8-348e-497a-a065-c2c1375d6cdc",
+      "name": "Read Driver Roster",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        496,
+        528
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "authentication": "oAuth2",
+        "documentId": {
+          "__rl": true,
+          "cachedResultName": "Untitled spreadsheet",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_FLEET_SPREADSHEET_ID/edit?usp=drivesdk",
+          "mode": "list",
+          "value": "YOUR_FLEET_SPREADSHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "cachedResultName": "Driver Roster",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_FLEET_SPREADSHEET_ID/edit#gid=2120718602",
+          "mode": "list",
+          "value": 2120718602
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "web-clint"
+        }
+      }
+    },
+    {
+      "id": "09c0bd62-6de8-4d61-989d-6bd8cde6efaf",
+      "name": "Read Hub Metrics",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        496,
+        720
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "authentication": "oAuth2",
+        "documentId": {
+          "__rl": true,
+          "cachedResultName": "Untitled spreadsheet",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_FLEET_SPREADSHEET_ID/edit?usp=drivesdk",
+          "mode": "list",
+          "value": "YOUR_FLEET_SPREADSHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "cachedResultName": "Hub Metrics",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_FLEET_SPREADSHEET_ID/edit#gid=975581822",
+          "mode": "list",
+          "value": 975581822
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "web-clint"
+        }
+      }
+    },
+    {
+      "id": "2ee4ac33-4221-42ef-8f5e-abe03a622b03",
+      "name": "Aggregate Hub Telemetry",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        944,
+        528
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const num = (v) => { const n = Number(String(v ?? 0).replace(/[^0-9.-]/g, \"\")); return Number.isFinite(n) ? n : 0; };\nconst txt = (v) => String(v ?? \"\").trim();\nconst ctx = $(\"Normalize Trigger Context\").first().json;\nconst fleet = $(\"Read Fleet Inventory\").all().map(i => i.json).filter(r => r && txt(r.vehicle_id));\nconst drivers = $(\"Read Driver Roster\").all().map(i => i.json).filter(r => r && txt(r.driver_id));\nconst metrics = $(\"Read Hub Metrics\").all().map(i => i.json).filter(r => r && txt(r.hub));\n\nconst hubSet = new Set([\n  ...fleet.map(v => txt(v.hub)),\n  ...drivers.map(d => txt(d.hub)),\n  ...metrics.map(m => txt(m.hub)),\n].filter(Boolean));\nconst hubs = Array.from(hubSet).sort();\n\nconst sortedDates = Array.from(new Set(metrics.map(m => txt(m.date)))).filter(Boolean).sort();\nconst latestDate = sortedDates[sortedDates.length - 1] || ctx.report_date;\nconst earliestDate = sortedDates[0] || latestDate;\n\nconst hubBreakdown = hubs.map(hub => {\n  const hFleet = fleet.filter(v => txt(v.hub) === hub);\n  const hDrivers = drivers.filter(d => txt(d.hub) === hub);\n  const hMetrics = metrics\n    .filter(m => txt(m.hub) === hub)\n    .sort((a, b) => txt(a.date).localeCompare(txt(b.date)));\n\n  const totalFleet = hFleet.length;\n  const rented = hFleet.filter(v => txt(v.status) === \"Rented\").length;\n  const idle = hFleet.filter(v => txt(v.status) === \"Idle\").length;\n  const repair = hFleet.filter(v => txt(v.status) === \"Repair\").length;\n  const charging = hFleet.filter(v => txt(v.status) === \"Charging\").length;\n\n  const utilizationPct = totalFleet > 0 ? Number(((rented / totalFleet) * 100).toFixed(1)) : 0;\n  const idlePct = totalFleet > 0 ? Number(((idle / totalFleet) * 100).toFixed(1)) : 0;\n  const repairPct = totalFleet > 0 ? Number(((repair / totalFleet) * 100).toFixed(1)) : 0;\n\n  const avgBatteryPct = totalFleet > 0\n    ? Number((hFleet.reduce((s, v) => s + num(v.battery_health_pct), 0) / totalFleet).toFixed(1))\n    : 0;\n  const lowBatteryUnits = hFleet\n    .filter(v => num(v.battery_health_pct || 100) < 70)\n    .map(v => txt(v.vehicle_id) + \" (\" + num(v.battery_health_pct) + \"%, \" + txt(v.status) + \")\");\n\n  const activeDrivers = hDrivers.filter(d => txt(d.status) === \"Active\").length;\n  const inactiveDrivers = hDrivers.filter(d => txt(d.status) === \"Inactive\").length;\n  const churnedDrivers = hDrivers.filter(d => txt(d.status) === \"Churned\").length;\n  const pendingDues = hDrivers.reduce((s, d) => s + num(d.outstanding_dues_inr), 0);\n  const overdue7Plus = hDrivers.filter(d => num(d.days_inactive) >= 7 && num(d.outstanding_dues_inr) > 0).length;\n\n  const firstMetric = hMetrics[0] || {};\n  const lastMetric = hMetrics[hMetrics.length - 1] || {};\n  const rev7d = hMetrics.reduce((s, m) => s + num(m.revenue_collected_inr), 0);\n  const revLatest = num(lastMetric.revenue_collected_inr);\n  const revFirst = firstMetric.revenue_collected_inr !== undefined ? num(firstMetric.revenue_collected_inr) : revLatest;\n  const revTrendPct = revFirst > 0 ? Number((((revLatest - revFirst) / revFirst) * 100).toFixed(1)) : 0;\n\n  return {\n    hub,\n    total_fleet: totalFleet,\n    rented,\n    idle,\n    repair,\n    charging,\n    utilization_pct: utilizationPct,\n    idle_pct: idlePct,\n    repair_pct: repairPct,\n    avg_battery_health_pct: avgBatteryPct,\n    low_battery_units: lowBatteryUnits,\n    drivers_total: hDrivers.length,\n    drivers_active: activeDrivers,\n    drivers_inactive: inactiveDrivers,\n    drivers_churned: churnedDrivers,\n    pending_dues_inr: pendingDues,\n    drivers_overdue_7d_plus: overdue7Plus,\n    latest_daily_revenue_inr: revLatest,\n    seven_day_revenue_inr: rev7d,\n    seven_day_revenue_trend_pct: revTrendPct,\n    idle_7d_start: firstMetric.idle !== undefined ? num(firstMetric.idle) : idle,\n    idle_7d_end: lastMetric.idle !== undefined ? num(lastMetric.idle) : idle,\n  };\n});\n\nconst delinquentDrivers = drivers\n  .filter(d => num(d.outstanding_dues_inr) > 0 && (num(d.days_inactive) >= 5 || num(d.outstanding_dues_inr) >= 2000))\n  .sort((a, b) => num(b.outstanding_dues_inr) - num(a.outstanding_dues_inr))\n  .slice(0, 10)\n  .map(d => {\n    const dId = txt(d.driver_id);\n    const heldVehicle = fleet.find(v => txt(v.driver_assigned) === dId && txt(v.status) === \"Rented\");\n    return {\n      driver_id: dId,\n      name: txt(d.name),\n      phone: txt(d.phone),\n      hub: txt(d.hub),\n      status: txt(d.status),\n      days_inactive: num(d.days_inactive),\n      outstanding_dues_inr: num(d.outstanding_dues_inr),\n      last_ride_date: txt(d.last_ride_date),\n      vehicle_still_assigned: heldVehicle ? txt(heldVehicle.vehicle_id) : \"None\",\n    };\n  });\n\nconst repairBacklog = fleet\n  .filter(v => txt(v.status) === \"Repair\" || num(v.battery_health_pct || 100) < 70)\n  .map(v => ({\n    vehicle_id: txt(v.vehicle_id),\n    hub: txt(v.hub),\n    status: txt(v.status),\n    battery_health_pct: num(v.battery_health_pct),\n    odometer_km: num(v.odometer_km),\n    last_rented_date: txt(v.last_rented_date),\n  }));\n\nconst totals = {\n  total_fleet: fleet.length,\n  total_rented: fleet.filter(v => txt(v.status) === \"Rented\").length,\n  total_idle: fleet.filter(v => txt(v.status) === \"Idle\").length,\n  total_repair: fleet.filter(v => txt(v.status) === \"Repair\").length,\n  total_charging: fleet.filter(v => txt(v.status) === \"Charging\").length,\n  network_utilization_pct: fleet.length > 0 ? Number(((fleet.filter(v => txt(v.status) === \"Rented\").length / fleet.length) * 100).toFixed(1)) : 0,\n  total_drivers: drivers.length,\n  total_active_drivers: drivers.filter(d => txt(d.status) === \"Active\").length,\n  total_inactive_or_churned: drivers.filter(d => txt(d.status) !== \"Active\").length,\n  total_pending_dues_inr: drivers.reduce((s, d) => s + num(d.outstanding_dues_inr), 0),\n  total_latest_revenue_inr: hubBreakdown.reduce((s, h) => s + h.latest_daily_revenue_inr, 0),\n  total_7d_revenue_inr: hubBreakdown.reduce((s, h) => s + h.seven_day_revenue_inr, 0),\n  data_window: earliestDate + \" to \" + latestDate,\n};\n\nreturn [{\n  json: {\n    context: ctx,\n    totals,\n    hub_breakdown: hubBreakdown,\n    delinquent_drivers: delinquentDrivers,\n    repair_and_battery_risk: repairBacklog,\n  },\n}];"
+      },
+      "notes": "Joins Fleet Inventory, Driver Roster, and 7-day Hub Metrics into exact deterministic KPIs and risk tables for Gemini."
+    },
+    {
+      "id": "c788a83f-d7f2-4652-915e-bad75dd1b149",
+      "name": "Smart EV Regional Ops Analyst",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        784,
+        0
+      ],
+      "parameters": {
+        "promptType": "define",
+        "hasOutputParser": true,
+        "text": "=Generate today's Smart EV Multi-Hub Executive Ops Briefing.\nReport Date: {{ $json.context.report_date }}\nFocus Hub Scope: {{ $json.context.focus_hub }}\nPriority Lens: {{ $json.context.priority_lens }}\n\n### Network Totals\n{{ $json.totals.toJsonString() }}\n\n### Hub-by-Hub Telemetry (includes 7-day trend & battery alerts)\n{{ $json.hub_breakdown.toJsonString() }}\n\n### High-Risk Overdue Drivers & Assigned Vehicles\n{{ $json.delinquent_drivers.toJsonString() }}\n\n### Repair Backlog & Low-Battery Fleet (<70% Health)\n{{ $json.repair_and_battery_risk.toJsonString() }}",
+        "options": {
+          "systemMessage": "You are the Chief Operations Intelligence Analyst for Smart EV (India EV 2-wheeler & 3-wheeler rental hubs in Gurugram / Delhi-GGN border). Your audience is the Cluster / Regional Operations Manager overseeing the 2 hubs in this territory — Kapashera (GGN) and Gurugram Main (GGN) — who wants sharp, actionable cross-hub insights every morning instead of manually chasing hub supervisors.\n\nAnalyze the telemetry carefully:\n1. Surface RED ALERTS wherever a hub has >30% idle fleet, declining 7-day utilization/revenue, >10% workshop/repair backlog or sub-70% battery health risk, high driver churn, or >Rs.10,000 overdue dues.\n2. Identify INTRA-GURUGRAM FLEET REBALANCING opportunities: match idle surplus at one GGN hub against high-utilization (>80% rented) demand-starved capacity at the other GGN hub (quick same-day local transfer!) and estimate daily revenue upside (~Rs.390-405/scooter/day).\n3. Highlight REVENUE LEAKAGE & ASSET RISK: flag drivers 7+ days overdue with exact dues, phone numbers, and especially anyone STILL holding a \"Rented\" scooter (\"vehicle_still_assigned\" != \"None\") so ops can trigger remote IoT immobilization & field recovery.\n4. Rank all hubs in telemetry (#1, #2, etc.) based on utilization, collections discipline, and fleet health.\n5. Give top 3 crisp TODAY'S ACTION ITEMS assigned to clear owners (Cluster Manager, Hub Supervisor, Field Recovery Runner, Workshop Lead).\n\nNever invent numbers, IDs, or names — cite only exact data provided. If Focus Hub Scope is a specific hub, spotlight that hub first while keeping cross-hub GGN rebalancing context. Return raw JSON matching the schema with no markdown code fences."
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "94c36f8f-4e14-4725-97ef-9024a4f6d4ce",
+      "name": "Gemini Ops Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        752,
+        224
+      ],
+      "parameters": {
+        "modelName": "models/gemini-3-flash-preview",
+        "options": {
+          "temperature": 0.2,
+          "maxOutputTokens": 4096
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "YOUR_GEMINI_CREDENTIAL_ID",
+          "name": "Google Gemini(PaLM) Api account 3"
+        }
+      }
+    },
+    {
+      "id": "5e6213ce-0eae-479d-afba-78e1201bd7ea",
+      "name": "Structured Briefing Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        880,
+        224
+      ],
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\"type\":\"object\",\"properties\":{\"overall_health_status\":{\"type\":\"string\",\"enum\":[\"GREEN\",\"AMBER\",\"RED\"]},\"executive_headline\":{\"type\":\"string\"},\"executive_summary\":{\"type\":\"string\"},\"red_alerts\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"hub\":{\"type\":\"string\"},\"severity\":{\"type\":\"string\",\"enum\":[\"CRITICAL\",\"HIGH\",\"MEDIUM\"]},\"issue\":{\"type\":\"string\"},\"metric_impact\":{\"type\":\"string\"}},\"required\":[\"hub\",\"severity\",\"issue\",\"metric_impact\"]}},\"rebalancing_opportunities\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"from_hub\":{\"type\":\"string\"},\"to_hub\":{\"type\":\"string\"},\"scooter_count\":{\"type\":\"integer\",\"minimum\":1},\"rationale\":{\"type\":\"string\"},\"est_daily_revenue_gain_inr\":{\"type\":\"integer\",\"minimum\":0}},\"required\":[\"from_hub\",\"to_hub\",\"scooter_count\",\"rationale\",\"est_daily_revenue_gain_inr\"]}},\"revenue_leakage_alerts\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"driver_id\":{\"type\":\"string\"},\"driver_name\":{\"type\":\"string\"},\"hub\":{\"type\":\"string\"},\"phone\":{\"type\":\"string\"},\"overdue_days\":{\"type\":\"integer\",\"minimum\":0},\"outstanding_dues_inr\":{\"type\":\"integer\",\"minimum\":0},\"vehicle_at_risk\":{\"type\":\"string\"},\"recommended_escalation\":{\"type\":\"string\"}},\"required\":[\"driver_id\",\"driver_name\",\"hub\",\"phone\",\"overdue_days\",\"outstanding_dues_inr\",\"vehicle_at_risk\",\"recommended_escalation\"]}},\"hub_ranking\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"rank\":{\"type\":\"integer\",\"minimum\":1},\"hub\":{\"type\":\"string\"},\"utilization_pct\":{\"type\":\"number\"},\"collection_health\":{\"type\":\"string\"},\"repair_backlog_pct\":{\"type\":\"number\"},\"verdict\":{\"type\":\"string\"}},\"required\":[\"rank\",\"hub\",\"utilization_pct\",\"collection_health\",\"repair_backlog_pct\",\"verdict\"]}},\"todays_action_items\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"priority\":{\"type\":\"string\",\"enum\":[\"P1\",\"P2\",\"P3\"]},\"owner\":{\"type\":\"string\"},\"action\":{\"type\":\"string\"},\"expected_impact\":{\"type\":\"string\"}},\"required\":[\"priority\",\"owner\",\"action\",\"expected_impact\"]}}},\"required\":[\"overall_health_status\",\"executive_headline\",\"executive_summary\",\"red_alerts\",\"rebalancing_opportunities\",\"revenue_leakage_alerts\",\"hub_ranking\",\"todays_action_items\"]}",
+        "autoFix": true,
+        "customizeRetryPrompt": true,
+        "prompt": "Instructions:\n--------------\n{instructions}\n--------------\nCompletion:\n--------------\n{completion}\n--------------\nError:\n--------------\n{error}\n--------------\nReturn valid raw JSON matching the exact schema. DO NOT wrap the output in markdown code blocks."
+      }
+    },
+    {
+      "id": "29295e8b-79de-4e53-bfce-1b2ede96f50c",
+      "name": "Gemini JSON Fixer",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        960,
+        432
+      ],
+      "parameters": {
+        "modelName": "models/gemini-3-flash-preview",
+        "options": {
+          "temperature": 0,
+          "maxOutputTokens": 4096
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "YOUR_GEMINI_CREDENTIAL_ID",
+          "name": "Google Gemini(PaLM) Api account 3"
+        }
+      }
+    },
+    {
+      "id": "7cd15f40-1cdd-41ac-8839-97d18092fef6",
+      "name": "Email Regional Briefing",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1248,
+        112
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "authentication": "oAuth2",
+        "sendTo": "={{ $(\"Normalize Trigger Context\").first().json.recipient_email }}",
+        "subject": "={{ \"[\" + ($(\"Smart EV Regional Ops Analyst\").first().json.output?.overall_health_status || \"OPS\") + \"] Smart EV Multi-Hub Ops Brief (\" + $(\"Normalize Trigger Context\").first().json.report_date + \") — \" + ($(\"Smart EV Regional Ops Analyst\").first().json.output?.executive_headline || \"Daily Briefing\") }}",
+        "emailType": "html",
+        "message": "={{\n(() => {\n  const ctx = $(\"Normalize Trigger Context\").first().json;\n  const t = $(\"Aggregate Hub Telemetry\").first().json.totals || {};\n  const rawOut = $(\"Smart EV Regional Ops Analyst\").first().json.output;\n  const ai = typeof rawOut === \"string\" ? JSON.parse(rawOut) : (rawOut || {});\n\n  const statusColor = ai.overall_health_status === \"RED\" ? \"#DC2626\" : (ai.overall_health_status === \"AMBER\" ? \"#D97706\" : \"#059669\");\n  const statusBg = ai.overall_health_status === \"RED\" ? \"#FEE2E2\" : (ai.overall_health_status === \"AMBER\" ? \"#FEF3C7\" : \"#D1FAE5\");\n\n  const esc = (s) => String(s ?? \"\").replace(/&/g, \"&amp;\").replace(/</g, \"&lt;\").replace(/>/g, \"&gt;\");\n  const inr = (n) => \"&#8377;\" + Number(n || 0).toLocaleString(\"en-IN\");\n\n  const alertsHtml = (ai.red_alerts || []).map(a => {\n    const sevColor = a.severity === \"CRITICAL\" ? \"#DC2626\" : (a.severity === \"HIGH\" ? \"#EA580C\" : \"#D97706\");\n    return `<div style=\"border-left:4px solid ${sevColor};background:#FFF8F8;padding:12px 14px;margin-bottom:10px;border-radius:0 6px 6px 0;\">\n      <div style=\"font-weight:700;color:#1E293B;font-size:14px;\"><span style=\"color:${sevColor};\">[${esc(a.severity)}]</span> ${esc(a.hub)}</div>\n      <div style=\"color:#334155;font-size:13px;margin-top:4px;\">${esc(a.issue)}</div>\n      <div style=\"color:#64748B;font-size:12px;margin-top:4px;\"><strong>Impact:</strong> ${esc(a.metric_impact)}</div>\n    </div>`;\n  }).join(\"\") || \"<p style=\\\"color:#64748B;\\\">No critical alerts detected.</p>\";\n\n  const rebalHtml = (ai.rebalancing_opportunities || []).map(r => `\n    <div style=\"background:#FFFBEB;border:1px solid #FDE68A;padding:12px 14px;margin-bottom:10px;border-radius:6px;\">\n      <div style=\"font-weight:700;color:#92400E;font-size:14px;\">Transfer ${esc(r.scooter_count)} Scooters: ${esc(r.from_hub)} &rarr; ${esc(r.to_hub)} <span style=\"float:right;color:#059669;\">+${inr(r.est_daily_revenue_gain_inr)}/day</span></div>\n      <div style=\"color:#475569;font-size:13px;margin-top:4px;\">${esc(r.rationale)}</div>\n    </div>`).join(\"\") || \"<p style=\\\"color:#64748B;\\\">Fleet balanced across hubs.</p>\";\n\n  const leakRows = (ai.revenue_leakage_alerts || []).map(d => `\n    <tr>\n      <td style=\"padding:8px;border-bottom:1px solid #E2E8F0;font-size:12px;\"><strong>${esc(d.driver_name)}</strong><br/><span style=\"color:#64748B;\">${esc(d.driver_id)} &bull; ${esc(d.phone)}</span></td>\n      <td style=\"padding:8px;border-bottom:1px solid #E2E8F0;font-size:12px;\">${esc(d.hub)}</td>\n      <td style=\"padding:8px;border-bottom:1px solid #E2E8F0;font-size:12px;color:#DC2626;font-weight:700;\">${inr(d.outstanding_dues_inr)} (${esc(d.overdue_days)}d)</td>\n      <td style=\"padding:8px;border-bottom:1px solid #E2E8F0;font-size:12px;\"><strong>${esc(d.vehicle_at_risk)}</strong><br/><span style=\"color:#475569;\">${esc(d.recommended_escalation)}</span></td>\n    </tr>`).join(\"\");\n\n  const rankRows = (ai.hub_ranking || []).map(h => `\n    <tr>\n      <td style=\"padding:8px;border-bottom:1px solid #E2E8F0;font-size:13px;font-weight:700;text-align:center;\">#${esc(h.rank)}</td>\n      <td style=\"padding:8px;border-bottom:1px solid #E2E8F0;font-size:13px;font-weight:700;\">${esc(h.hub)}</td>\n      <td style=\"padding:8px;border-bottom:1px solid #E2E8F0;font-size:13px;\">${esc(h.utilization_pct)}%</td>\n      <td style=\"padding:8px;border-bottom:1px solid #E2E8F0;font-size:12px;\">${esc(h.collection_health)}</td>\n      <td style=\"padding:8px;border-bottom:1px solid #E2E8F0;font-size:12px;color:#475569;\">${esc(h.verdict)}</td>\n    </tr>`).join(\"\");\n\n  const actionHtml = (ai.todays_action_items || []).map(act => `\n    <div style=\"background:#F0FDF4;border-left:4px solid #16A34A;padding:10px 14px;margin-bottom:8px;border-radius:0 6px 6px 0;\">\n      <div style=\"font-weight:700;color:#14532D;font-size:13px;\">[${esc(act.priority)}] ${esc(act.owner)}</div>\n      <div style=\"color:#1E293B;font-size:13px;margin-top:3px;\">${esc(act.action)}</div>\n      <div style=\"color:#15803D;font-size:12px;margin-top:3px;\">Expected Impact: ${esc(act.expected_impact)}</div>\n    </div>`).join(\"\");\n\n  return `\n  <div style=\"font-family:Arial,Helvetica,sans-serif;max-width:720px;margin:0 auto;background:#F8FAFC;padding:16px;color:#0F172A;\">\n    <div style=\"background:#0F172A;color:#FFFFFF;padding:22px 24px;border-radius:10px 10px 0 0;\">\n      <div style=\"font-size:11px;text-transform:uppercase;letter-spacing:1.2px;color:#38BDF8;font-weight:700;\">Smart EV Regional Operations Command Center</div>\n      <h1 style=\"margin:6px 0 8px 0;font-size:21px;line-height:1.3;\">${esc(ai.executive_headline || \"Daily Multi-Hub Operations Briefing\")}</h1>\n      <div style=\"font-size:12px;color:#CBD5E1;\">${esc(ctx.report_display_time)} &bull; Scope: ${esc(ctx.focus_hub)} &bull; Mode: ${esc(ctx.trigger_source)}</div>\n      <div style=\"margin-top:12px;\"><span style=\"display:inline-block;background:${statusBg};color:${statusColor};font-weight:700;font-size:12px;padding:4px 10px;border-radius:999px;\">NETWORK STATUS: ${esc(ai.overall_health_status || \"INFO\")}</span></div>\n    </div>\n    <div style=\"background:#FFFFFF;padding:20px 24px;border:1px solid #E2E8F0;border-top:none;border-radius:0 0 10px 10px;\">\n      <p style=\"font-size:14px;line-height:1.55;color:#334155;margin-top:0;\">${esc(ai.executive_summary)}</p>\n      <table style=\"width:100%;border-collapse:separate;border-spacing:8px;margin:14px -8px;\">\n        <tr>\n          <td style=\"width:25%;background:#F1F5F9;padding:12px;border-radius:8px;text-align:center;\">\n            <div style=\"font-size:11px;color:#64748B;text-transform:uppercase;\">Fleet Utilization</div>\n            <div style=\"font-size:20px;font-weight:700;color:#0F172A;margin-top:4px;\">${esc(t.network_utilization_pct)}%</div>\n            <div style=\"font-size:11px;color:#475569;\">${esc(t.total_rented)} / ${esc(t.total_fleet)} rented</div>\n          </td>\n          <td style=\"width:25%;background:#FEF2F2;padding:12px;border-radius:8px;text-align:center;\">\n            <div style=\"font-size:11px;color:#991B1B;text-transform:uppercase;\">Idle / Repair</div>\n            <div style=\"font-size:20px;font-weight:700;color:#DC2626;margin-top:4px;\">${esc(t.total_idle)} / ${esc(t.total_repair)}</div>\n            <div style=\"font-size:11px;color:#7F1D1D;\">${esc(t.total_charging)} charging</div>\n          </td>\n          <td style=\"width:25%;background:#FFFBEB;padding:12px;border-radius:8px;text-align:center;\">\n            <div style=\"font-size:11px;color:#92400E;text-transform:uppercase;\">Pending Dues</div>\n            <div style=\"font-size:20px;font-weight:700;color:#D97706;margin-top:4px;\">${inr(t.total_pending_dues_inr)}</div>\n            <div style=\"font-size:11px;color:#78350F;\">${esc(t.total_inactive_or_churned)} inactive/churned</div>\n          </td>\n          <td style=\"width:25%;background:#F0FDF4;padding:12px;border-radius:8px;text-align:center;\">\n            <div style=\"font-size:11px;color:#166534;text-transform:uppercase;\">Latest Day Rev</div>\n            <div style=\"font-size:20px;font-weight:700;color:#059669;margin-top:4px;\">${inr(t.total_latest_revenue_inr)}</div>\n            <div style=\"font-size:11px;color:#14532D;\">7d: ${inr(t.total_7d_revenue_inr)}</div>\n          </td>\n        </tr>\n      </table>\n      <h3 style=\"font-size:15px;color:#0F172A;border-bottom:2px solid #E2E8F0;padding-bottom:6px;margin-top:22px;\">&#128308; Red Alerts Requiring Attention</h3>\n      ${alertsHtml}\n      <h3 style=\"font-size:15px;color:#0F172A;border-bottom:2px solid #E2E8F0;padding-bottom:6px;margin-top:22px;\">&#128260; Cross-Hub Fleet Rebalancing Opportunities</h3>\n      ${rebalHtml}\n      <h3 style=\"font-size:15px;color:#0F172A;border-bottom:2px solid #E2E8F0;padding-bottom:6px;margin-top:22px;\">&#128176; Revenue Leakage &amp; Delinquent Rider Recovery</h3>\n      <table style=\"width:100%;border-collapse:collapse;margin-bottom:12px;\">\n        <thead><tr style=\"background:#F1F5F9;text-align:left;font-size:11px;color:#475569;text-transform:uppercase;\"><th style=\"padding:8px;\">Driver</th><th style=\"padding:8px;\">Hub</th><th style=\"padding:8px;\">Dues</th><th style=\"padding:8px;\">Scooter &amp; Action</th></tr></thead>\n        <tbody>${leakRows}</tbody>\n      </table>\n      <h3 style=\"font-size:15px;color:#0F172A;border-bottom:2px solid #E2E8F0;padding-bottom:6px;margin-top:22px;\">&#127942; Hub Performance Leaderboard</h3>\n      <table style=\"width:100%;border-collapse:collapse;margin-bottom:12px;\">\n        <thead><tr style=\"background:#F1F5F9;text-align:left;font-size:11px;color:#475569;text-transform:uppercase;\"><th style=\"padding:8px;\">Rank</th><th style=\"padding:8px;\">Hub</th><th style=\"padding:8px;\">Util %</th><th style=\"padding:8px;\">Collections</th><th style=\"padding:8px;\">Verdict</th></tr></thead>\n        <tbody>${rankRows}</tbody>\n      </table>\n      <h3 style=\"font-size:15px;color:#0F172A;border-bottom:2px solid #E2E8F0;padding-bottom:6px;margin-top:22px;\">&#127919; Today&#39;s Priority Action Items</h3>\n      ${actionHtml}\n      <div style=\"margin-top:22px;padding-top:12px;border-top:1px solid #E2E8F0;font-size:11px;color:#94A3B8;text-align:center;\">\n        Smart EV Multi-Hub Ops Command Center &bull; Live telemetry synced from Google Sheets (${esc(t.data_window)})\n      </div>\n    </div>\n  </div>`;\n})()\n}}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "Smart EV Ops Command Center"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput",
+      "webhookId": "800dffeb-f818-4e00-aa10-c48782d7b1b8",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "id": "41c81ad4-bce4-4f29-8d68-7a82f97d0582",
+      "name": "Log Daily Briefing",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1248,
+        304
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "authentication": "oAuth2",
+        "documentId": {
+          "__rl": true,
+          "cachedResultName": "Untitled spreadsheet",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_FLEET_SPREADSHEET_ID/edit?usp=drivesdk",
+          "mode": "list",
+          "value": "YOUR_FLEET_SPREADSHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "cachedResultName": "Daily Briefings",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_FLEET_SPREADSHEET_ID/edit#gid=1312368467",
+          "mode": "list",
+          "value": 1312368467
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "date": "={{ $(\"Normalize Trigger Context\").first().json.report_date }}",
+            "generated_at": "={{ $(\"Normalize Trigger Context\").first().json.report_display_time }}",
+            "trigger_source": "={{ $(\"Normalize Trigger Context\").first().json.trigger_source }}",
+            "focus_hub": "={{ $(\"Normalize Trigger Context\").first().json.focus_hub }}",
+            "overall_health_status": "={{ $(\"Smart EV Regional Ops Analyst\").first().json.output?.overall_health_status || \"UNKNOWN\" }}",
+            "executive_summary": "={{ $(\"Smart EV Regional Ops Analyst\").first().json.output?.executive_summary || \"\" }}",
+            "red_alerts": "={{ ($(\"Smart EV Regional Ops Analyst\").first().json.output?.red_alerts || []).map(a => \"[\" + a.severity + \"] \" + a.hub + \": \" + a.issue).join(\" | \") }}",
+            "rebalancing_opportunities": "={{ ($(\"Smart EV Regional Ops Analyst\").first().json.output?.rebalancing_opportunities || []).map(r => r.scooter_count + \" scooters: \" + r.from_hub + \" -> \" + r.to_hub + \" (+Rs.\" + r.est_daily_revenue_gain_inr + \"/d)\").join(\" | \") }}",
+            "revenue_leakage": "={{ ($(\"Smart EV Regional Ops Analyst\").first().json.output?.revenue_leakage_alerts || []).map(d => d.driver_name + \" (\" + d.hub + \"): Rs.\" + d.outstanding_dues_inr + \" / \" + d.overdue_days + \"d [Scooter: \" + d.vehicle_at_risk + \"]\").join(\" | \") }}",
+            "hub_ranking": "={{ ($(\"Smart EV Regional Ops Analyst\").first().json.output?.hub_ranking || []).map(h => \"#\" + h.rank + \" \" + h.hub + \" (\" + h.utilization_pct + \"% util)\").join(\" > \") }}",
+            "action_items": "={{ ($(\"Smart EV Regional Ops Analyst\").first().json.output?.todays_action_items || []).map(a => \"[\" + a.priority + \"] \" + a.owner + \": \" + a.action).join(\" | \") }}"
+          },
+          "schema": [
+            {
+              "id": "date",
+              "displayName": "date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "generated_at",
+              "displayName": "generated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "trigger_source",
+              "displayName": "trigger_source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "focus_hub",
+              "displayName": "focus_hub",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "overall_health_status",
+              "displayName": "overall_health_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "executive_summary",
+              "displayName": "executive_summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "red_alerts",
+              "displayName": "red_alerts",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "rebalancing_opportunities",
+              "displayName": "rebalancing_opportunities",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "revenue_leakage",
+              "displayName": "revenue_leakage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "hub_ranking",
+              "displayName": "hub_ranking",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "action_items",
+              "displayName": "action_items",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        },
+        "options": {
+          "cellFormat": "USER_ENTERED",
+          "useAppend": true
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "web-clint"
+        }
+      }
+    },
+    {
+      "id": "f7a3dc89-dab2-4fda-ade5-16e5e616d873",
+      "name": "Sticky Note 42a097e5",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -56,
+        16
+      ],
+      "parameters": {
+        "content": "### Dual Triggers\nDaily 7:30 AM IST or live demo form.",
+        "color": 4,
+        "height": 464,
+        "width": 208
+      }
+    },
+    {
+      "id": "3d639263-1435-4cad-abde-f26e342f37d1",
+      "name": "Sticky Note 767383f2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        728,
+        -96
+      ],
+      "parameters": {
+        "content": "### AI Analysis & Delivery\nGemini analyzes cross-hub KPIs; sends HTML brief & logs Sheets.",
+        "color": 5,
+        "height": 464,
+        "width": 672
+      }
+    }
+  ],
+  "connections": {
+    "Daily Schedule": {
+      "main": [
+        [
+          {
+            "node": "Normalize Trigger Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Trigger Context": {
+      "main": [
+        [
+          {
+            "node": "Read Fleet Inventory",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Read Driver Roster",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Read Hub Metrics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "On-Demand Form": {
+      "main": [
+        [
+          {
+            "node": "Normalize Trigger Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Fleet Inventory": {
+      "main": [
+        [
+          {
+            "node": "Merge Hub Datasets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Hub Datasets": {
+      "main": [
+        [
+          {
+            "node": "Aggregate Hub Telemetry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Driver Roster": {
+      "main": [
+        [
+          {
+            "node": "Merge Hub Datasets",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Read Hub Metrics": {
+      "main": [
+        [
+          {
+            "node": "Merge Hub Datasets",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Aggregate Hub Telemetry": {
+      "main": [
+        [
+          {
+            "node": "Smart EV Regional Ops Analyst",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Ops Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Smart EV Regional Ops Analyst",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Briefing Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Smart EV Regional Ops Analyst",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini JSON Fixer": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Structured Briefing Parser",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Smart EV Regional Ops Analyst": {
+      "main": [
+        [
+          {
+            "node": "Email Regional Briefing",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Log Daily Briefing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "timezone": "Asia/Kolkata"
+  },
+  "tags": [
+    "fleet ops",
+    "daily report",
+    "ai",
+    "smart ev"
+  ],
+  "description": "Aggregates fleet inventory, driver roster, and 7-day hub metrics across Smart EV hubs each morning or via an executive form, runs Gemini cross-hub ops analysis, emails an HTML briefing to leadership, and logs insights to Google Sheets."
+}

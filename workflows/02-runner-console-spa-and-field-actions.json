@@ -1,0 +1,1536 @@
+{
+  "name": "Serve Smart EV recovery runner console and field updates",
+  "nodes": [
+    {
+      "id": "17e11a15-e762-48b0-aa54-d345ff48ed6b",
+      "name": "GET Recovery Console",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "recovery-console",
+        "authentication": "none",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "95080f7a-c4f2-4302-8688-556aa78c32d9"
+    },
+    {
+      "id": "4c87186a-46cd-46da-ba6d-eed3f062f647",
+      "name": "Start Console Load",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        272,
+        352
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "f4adb69c-e71e-4696-8691-e5496073f2ce",
+      "name": "Get All Recovery Cases",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        496,
+        256
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_RECOVERY_CASES_TABLE_ID",
+          "cachedResultName": "Recovery Cases"
+        },
+        "returnAll": true
+      },
+      "notes": "alwaysOutputData enabled so an empty table still serves the clean Field Console UI instead of hanging.",
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "9ac0a8de-bf03-4620-a850-da9a71492827",
+      "name": "Get All Field Runners",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        496,
+        544
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_FIELD_RUNNERS_TABLE_ID",
+          "cachedResultName": "Field Runners"
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "80a0aca4-6084-4872-ad9d-44b4459d3ad6",
+      "name": "Merge Console State",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        720,
+        176
+      ],
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 2
+      }
+    },
+    {
+      "id": "2e7bb7d5-620c-4573-95b0-ab453e547920",
+      "name": "Build Runner Console HTML",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        944,
+        176
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const htmlTemplate = \"<!DOCTYPE html>\\n<html lang=\\\"en\\\">\\n<head>\\n<meta charset=\\\"UTF-8\\\" />\\n<meta name=\\\"viewport\\\" content=\\\"width=device-width, initial-scale=1.0\\\" />\\n<title>Smart EV Field Recovery &amp; Runner Console</title>\\n<script src=\\\"https://cdn.tailwindcss.com\\\"></script>\\n<script defer src=\\\"https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js\\\"></script>\\n</head>\\n<body class=\\\"bg-slate-100 text-slate-900 min-h-screen\\\">\\n<div x-data=\\\"recoveryApp()\\\" x-init=\\\"init()\\\" class=\\\"max-w-7xl mx-auto px-4 py-5\\\">\\n<!-- Top Header -->\\n<header class=\\\"bg-slate-900 text-white rounded-2xl p-5 shadow-lg mb-5\\\">\\n<div class=\\\"flex flex-col md:flex-row md:items-center md:justify-between gap-4\\\">\\n<div>\\n<div class=\\\"text-xs font-bold uppercase tracking-wider text-sky-400\\\">Smart EV Gurugram Operations &bull; Prototype #2</div>\\n<h1 class=\\\"text-2xl font-bold mt-1\\\">Delinquent Asset Recovery &amp; Runner Console</h1>\\n<p class=\\\"text-xs text-slate-300 mt-1\\\">Live sync across Kapashera (GGN) &amp; Gurugram Main (GGN) &rarr; Google Sheets Ledger</p>\\n</div>\\n<div class=\\\"flex items-center gap-2\\\">\\n<span x-show=\\\"toast.text\\\" x-text=\\\"toast.text\\\" :class=\\\"toast.type === 'error' ? 'bg-red-500/20 text-red-200 border-red-400/40' : 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40'\\\" class=\\\"text-xs px-3 py-1.5 rounded-lg border font-medium\\\"></span>\\n<button @click=\\\"reloadConsole()\\\" class=\\\"px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold rounded-lg transition\\\">Refresh Live State</button>\\n</div>\\n</div>\\n<!-- KPI Strip -->\\n<div class=\\\"grid grid-cols-2 md:grid-cols-4 gap-3 mt-5\\\">\\n<div class=\\\"bg-slate-800/80 rounded-xl p-3 border border-slate-700\\\">\\n<div class=\\\"text-[11px] uppercase text-slate-400\\\">Active Open Cases</div>\\n<div class=\\\"text-2xl font-bold mt-1\\\" x-text=\\\"kpis.openCases\\\"></div>\\n<div class=\\\"text-[11px] text-amber-300 mt-0.5\\\" x-text=\\\"kpis.stage4Count + ' Stage 4 P1 Locks'\\\"></div>\\n</div>\\n<div class=\\\"bg-slate-800/80 rounded-xl p-3 border border-slate-700\\\">\\n<div class=\\\"text-[11px] uppercase text-slate-400\\\">Open Dues At Risk</div>\\n<div class=\\\"text-2xl font-bold text-amber-400 mt-1\\\" x-text=\\\"formatInr(kpis.atRiskInr)\\\"></div>\\n<div class=\\\"text-[11px] text-slate-300 mt-0.5\\\">Live Google Sheet + Case State</div>\\n</div>\\n<div class=\\\"bg-slate-800/80 rounded-xl p-3 border border-slate-700\\\">\\n<div class=\\\"text-[11px] uppercase text-slate-400\\\">EVs Held In Field</div>\\n<div class=\\\"text-2xl font-bold text-rose-400 mt-1\\\" x-text=\\\"kpis.evsHeld\\\"></div>\\n<div class=\\\"text-[11px] text-slate-300 mt-0.5\\\">Unreturned Rented Assets</div>\\n</div>\\n<div class=\\\"bg-slate-800/80 rounded-xl p-3 border border-slate-700\\\">\\n<div class=\\\"text-[11px] uppercase text-slate-400\\\">SLA Breaches (&gt;24h)</div>\\n<div class=\\\"text-2xl font-bold text-red-400 mt-1\\\" x-text=\\\"kpis.slaBreaches\\\"></div>\\n<div class=\\\"text-[11px] text-emerald-300 mt-0.5\\\" x-text=\\\"kpis.closedCount + ' Recovered / Settled'\\\"></div>\\n</div>\\n</div>\\n</header>\\n<!-- Runner Capacity & Load Bar -->\\n<section class=\\\"mb-5\\\">\\n<div class=\\\"flex items-center justify-between mb-2\\\">\\n<h2 class=\\\"text-sm font-bold text-slate-700 uppercase tracking-wide\\\">Field Recovery Runners (Load-Balanced Capacity)</h2>\\n</div>\\n<div class=\\\"grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3\\\">\\n<template x-for=\\\"r in runners\\\" :key=\\\"r.runnerId\\\">\\n<div class=\\\"bg-white rounded-xl p-3.5 shadow-sm border border-slate-200 flex flex-col justify-between\\\">\\n<div class=\\\"flex items-start justify-between gap-2\\\">\\n<div>\\n<div class=\\\"font-bold text-sm text-slate-900\\\" x-text=\\\"r.runnerName\\\"></div>\\n<div class=\\\"text-[11px] text-slate-500\\\" x-text=\\\"r.primaryHub\\\"></div>\\n</div>\\n<span :class=\\\"r.isOnShift ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'\\\" class=\\\"text-[10px] font-bold px-2 py-0.5 rounded-full\\\" x-text=\\\"r.isOnShift ? 'ON SHIFT' : 'OFF SHIFT'\\\"></span>\\n</div>\\n<div class=\\\"text-[11px] text-slate-500 mt-1.5\\\" x-text=\\\"r.zoneCoverage\\\"></div>\\n<div class=\\\"mt-3 flex items-center justify-between text-xs\\\">\\n<span class=\\\"font-semibold text-slate-700\\\">Load: <span x-text=\\\"r.activeCaseLoad + ' / ' + r.maxDailyLoad\\\"></span></span>\\n<span class=\\\"text-emerald-700 font-semibold\\\" x-text=\\\"r.recoveredCount + ' recovered'\\\"></span>\\n</div>\\n<div class=\\\"w-full bg-slate-100 h-1.5 rounded-full mt-1.5 overflow-hidden\\\">\\n<div class=\\\"h-1.5 rounded-full transition-all\\\" :class=\\\"r.activeCaseLoad >= r.maxDailyLoad ? 'bg-red-500' : 'bg-sky-600'\\\" :style=\\\"'width:' + Math.min(100, Math.round((r.activeCaseLoad / (r.maxDailyLoad || 5)) * 100)) + '%'\\\"></div>\\n</div>\\n</div>\\n</template>\\n</div>\\n</section>\\n<!-- Filters -->\\n<section class=\\\"bg-white rounded-xl p-3.5 shadow-sm border border-slate-200 mb-5 flex flex-col md:flex-row gap-3 md:items-center md:justify-between\\\">\\n<div class=\\\"flex flex-wrap gap-1.5\\\">\\n<button @click=\\\"hubFilter = 'ALL'\\\" :class=\\\"hubFilter === 'ALL' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'\\\" class=\\\"px-3 py-1.5 rounded-lg text-xs font-semibold\\\">All Hubs</button>\\n<button @click=\\\"hubFilter = 'Gurugram Main (GGN)'\\\" :class=\\\"hubFilter === 'Gurugram Main (GGN)' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'\\\" class=\\\"px-3 py-1.5 rounded-lg text-xs font-semibold\\\">Gurugram Main (GGN)</button>\\n<button @click=\\\"hubFilter = 'Kapashera (GGN)'\\\" :class=\\\"hubFilter === 'Kapashera (GGN)' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'\\\" class=\\\"px-3 py-1.5 rounded-lg text-xs font-semibold\\\">Kapashera (GGN)</button>\\n</div>\\n<div class=\\\"flex flex-wrap items-center gap-2\\\">\\n<select x-model=\\\"stageFilter\\\" class=\\\"border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white font-medium\\\">\\n<option value=\\\"OPEN\\\">Open Active Queue</option>\\n<option value=\\\"STAGE_4_IOT_LOCK_DISPATCH\\\">Stage 4: IoT Lock &amp; Pickup Only</option>\\n<option value=\\\"SLA_BREACHED\\\">SLA Breaches Only</option>\\n<option value=\\\"CLOSED\\\">Recovered / Settled</option>\\n<option value=\\\"ALL\\\">All Cases</option>\\n</select>\\n<input x-model=\\\"searchQuery\\\" type=\\\"text\\\" placeholder=\\\"Search driver, plate, runner...\\\" class=\\\"border border-slate-300 rounded-lg px-3 py-1.5 text-xs w-56\\\" />\\n</div>\\n</section>\\n<!-- Empty State -->\\n<div x-show=\\\"filteredCases.length === 0\\\" class=\\\"bg-white rounded-xl p-10 text-center border border-slate-200 shadow-sm\\\">\\n<div class=\\\"text-base font-bold text-slate-800\\\">No recovery cases match the current filter</div>\\n<p class=\\\"text-xs text-slate-500 mt-1\\\">Run the Delinquent Recovery Sweep workflow or change your Hub / Stage filter above.</p>\\n</div>\\n<!-- Recovery Cases Grid -->\\n<section class=\\\"grid grid-cols-1 lg:grid-cols-2 gap-4\\\">\\n<template x-for=\\\"c in filteredCases\\\" :key=\\\"c.caseId\\\">\\n<article class=\\\"bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-col justify-between\\\" :class=\\\"c.slaStatus === 'SLA_BREACHED' && c.recoveryStage !== 'RECOVERED' && c.recoveryStage !== 'SETTLED' ? 'ring-2 ring-red-400' : ''\\\">\\n<div>\\n<!-- Case Header -->\\n<div class=\\\"flex items-start justify-between gap-3\\\">\\n<div>\\n<div class=\\\"flex items-center gap-2 flex-wrap\\\">\\n<span class=\\\"font-bold text-base text-slate-900\\\" x-text=\\\"c.driverName\\\"></span>\\n<span class=\\\"text-[11px] font-mono bg-slate-100 text-slate-600 px-2 py-0.5 rounded\\\" x-text=\\\"c.driverId\\\"></span>\\n<span class=\\\"text-[11px] font-semibold bg-sky-50 text-sky-800 px-2 py-0.5 rounded\\\" x-text=\\\"c.hub\\\"></span>\\n</div>\\n<div class=\\\"text-xs text-slate-500 mt-1 flex items-center gap-3 flex-wrap\\\">\\n<a :href=\\\"'tel:' + c.phone\\\" class=\\\"text-sky-700 font-semibold hover:underline\\\" x-text=\\\"c.phone\\\"></a>\\n<span>Risk: <strong x-text=\\\"c.riskScore + '/100'\\\"></strong></span>\\n<span>Touch #<strong x-text=\\\"c.touchCount\\\"></strong></span>\\n</div>\\n</div>\\n<div class=\\\"flex flex-col items-end gap-1\\\">\\n<span :class=\\\"stageColor(c.recoveryStage)\\\" class=\\\"text-[10px] font-bold px-2.5 py-1 rounded-full\\\" x-text=\\\"c.recoveryStage.replaceAll('_', ' ')\\\"></span>\\n<span x-show=\\\"c.slaStatus === 'SLA_BREACHED'\\\" class=\\\"text-[10px] font-bold bg-red-600 text-white px-2 py-0.5 rounded-full\\\">SLA BREACHED &gt;24H</span>\\n</div>\\n</div>\\n<!-- Dues + Scooter Box -->\\n<div class=\\\"grid grid-cols-2 gap-2.5 mt-3 bg-slate-50 rounded-xl p-3 border border-slate-200/80\\\">\\n<div>\\n<div class=\\\"text-[10px] uppercase text-slate-500 font-semibold\\\">Pending Dues &amp; Aging</div>\\n<div class=\\\"text-lg font-bold text-rose-600\\\" x-text=\\\"formatInr(c.outstandingDuesInr) + ' (' + c.daysOverdue + 'd)'\\\"></div>\\n</div>\\n<div>\\n<div class=\\\"text-[10px] uppercase text-slate-500 font-semibold\\\">Held EV &amp; IoT Lock State</div>\\n<div class=\\\"text-sm font-bold text-slate-900\\\" x-text=\\\"c.vehicleId !== 'NONE' ? c.vehicleId : 'No Active EV Held'\\\"></div>\\n<div class=\\\"text-[11px] mt-0.5 font-semibold\\\" :class=\\\"c.iotLockStatus === 'AUTHORIZED' ? 'text-red-600' : (c.iotLockStatus === 'PENDING_APPROVAL' ? 'text-amber-600' : 'text-slate-500')\\\" x-text=\\\"'IoT Lock: ' + c.iotLockStatus\\\"></div>\\n</div>\\n</div>\\n<!-- AI Brief + WhatsApp Script -->\\n<div class=\\\"mt-3 space-y-2\\\">\\n<div class=\\\"text-xs bg-amber-50/70 border border-amber-200 rounded-lg p-2.5\\\">\\n<div class=\\\"text-[10px] font-bold uppercase text-amber-900\\\">AI Runner Field Brief (<span x-text=\\\"c.assignedRunnerName\\\"></span>)</div>\\n<p class=\\\"text-slate-800 mt-0.5\\\" x-text=\\\"(c.dossier && c.dossier.runnerBrief) || c.lastActionSummary\\\"></p>\\n</div>\\n<div class=\\\"text-xs bg-emerald-50/70 border border-emerald-200 rounded-lg p-2.5 flex items-start justify-between gap-2\\\">\\n<div class=\\\"flex-1\\\">\\n<div class=\\\"text-[10px] font-bold uppercase text-emerald-900\\\">Hinglish WhatsApp Script</div>\\n<p class=\\\"text-slate-700 mt-0.5\\\" x-text=\\\"c.hinglishScript\\\"></p>\\n</div>\\n<a x-show=\\\"waHref(c)\\\" :href=\\\"waHref(c)\\\" target=\\\"_blank\\\" rel=\\\"noopener\\\" class=\\\"shrink-0 bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg\\\">WhatsApp &#8599;</a>\\n</div>\\n</div>\\n</div>\\n<!-- Controls -->\\n<div class=\\\"mt-4 pt-3 border-t border-slate-200 space-y-2.5\\\" x-show=\\\"c.recoveryStage !== 'RECOVERED' && c.recoveryStage !== 'SETTLED'\\\">\\n<div class=\\\"flex flex-wrap gap-2\\\">\\n<button\\nx-show=\\\"c.vehicleId !== 'NONE' && c.iotLockStatus !== 'AUTHORIZED'\\\"\\n@click=\\\"runAction(c, 'AUTHORIZE_IOT_LOCK')\\\"\\n:disabled=\\\"busyCaseId === c.caseId\\\"\\nclass=\\\"px-3 py-1.5 bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white text-xs font-bold rounded-lg\\\">\\nAuthorize IoT Lock\\n</button>\\n<button\\nx-show=\\\"c.vehicleId !== 'NONE'\\\"\\n@click=\\\"runAction(c, 'MARK_RECOVERED')\\\"\\n:disabled=\\\"busyCaseId === c.caseId\\\"\\nclass=\\\"px-3 py-1.5 bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-xs font-bold rounded-lg\\\">\\nMark EV Recovered\\n</button>\\n<div class=\\\"flex items-center gap-1\\\">\\n<input x-model.number=\\\"paymentInputs[c.caseId]\\\" type=\\\"number\\\" min=\\\"1\\\" :placeholder=\\\"'INR ' + c.outstandingDuesInr\\\" class=\\\"w-24 border border-slate-300 rounded-lg px-2 py-1 text-xs\\\" />\\n<button\\n@click=\\\"runAction(c, 'LOG_PAYMENT', paymentInputs[c.caseId] || c.outstandingDuesInr)\\\"\\n:disabled=\\\"busyCaseId === c.caseId\\\"\\nclass=\\\"px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-bold rounded-lg\\\">\\nLog Payment\\n</button>\\n</div>\\n</div>\\n<div class=\\\"flex items-center gap-2\\\">\\n<select x-model=\\\"runnerInputs[c.caseId]\\\" class=\\\"border border-slate-300 rounded-lg px-2 py-1 text-xs bg-white flex-1\\\">\\n<option value=\\\"\\\">-- Reassign Field Runner --</option>\\n<template x-for=\\\"r in runners\\\" :key=\\\"r.runnerId\\\">\\n<option :value=\\\"r.runnerId\\\" x-text=\\\"r.runnerName + ' (' + r.primaryHub + ' | Load ' + r.activeCaseLoad + '/' + r.maxDailyLoad + ')'\\\"></option>\\n</template>\\n</select>\\n<button\\n@click=\\\"runAction(c, 'REASSIGN_RUNNER', null, runnerInputs[c.caseId])\\\"\\n:disabled=\\\"busyCaseId === c.caseId || !runnerInputs[c.caseId]\\\"\\nclass=\\\"px-3 py-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-white text-xs font-semibold rounded-lg\\\">\\nAssign\\n</button>\\n</div>\\n</div>\\n<div class=\\\"mt-3 pt-2 border-t border-slate-100 text-[11px] text-slate-500 flex items-center justify-between\\\" x-text=\\\"'Last update: ' + (c.lastActionSummary || 'Active')\\\"></div>\\n</article>\\n</template>\\n</section>\\n</div>\\n<script id=\\\"__data\\\" type=\\\"application/json\\\">__DATA_PLACEHOLDER__</script>\\n<script>\\nfunction recoveryApp() {\\nreturn {\\ncases: [],\\nrunners: [],\\nhubFilter: 'ALL',\\nstageFilter: 'OPEN',\\nsearchQuery: '',\\nbusyCaseId: null,\\npaymentInputs: {},\\nrunnerInputs: {},\\ntoast: { text: '', type: 'ok' },\\ninit() {\\ntry {\\nconst raw = document.getElementById('__data').textContent.trim();\\nconst parsed = JSON.parse(atob(raw));\\nthis.cases = (parsed.cases || []).map(c => ({\\n...c,\\ndossier: this.parseDossier(c.dossierJson_object)\\n}));\\nthis.runners = parsed.runners || [];\\n} catch (e) {\\nthis.showToast('Failed to parse initial console payload', 'error');\\n}\\n},\\nparseDossier(val) {\\nif (!val) return {};\\nif (typeof val === 'object') return val;\\ntry { return JSON.parse(val); } catch { return {}; }\\n},\\nreloadConsole() {\\nwindow.location.reload();\\n},\\nshowToast(text, type = 'ok') {\\nthis.toast = { text, type };\\nsetTimeout(() => { if (this.toast.text === text) this.toast = { text: '', type: 'ok' }; }, 4500);\\n},\\nformatInr(v) {\\nreturn '\\u20b9' + Number(v || 0).toLocaleString('en-IN');\\n},\\nwaHref(c) {\\nif (c.dossier && c.dossier.waLink) return c.dossier.waLink;\\nconst digits = String(c.phone || '').replace(/[^0-9]/g, '');\\nif (!digits) return '';\\nconst phone = digits.length === 10 ? '91' + digits : digits;\\nreturn 'https://wa.me/' + phone + '?text=' + encodeURIComponent(c.hinglishScript || '');\\n},\\nstageColor(st) {\\nif (st === 'STAGE_4_IOT_LOCK_DISPATCH') return 'bg-red-100 text-red-800';\\nif (st === 'STAGE_3_HUB_ESCALATION') return 'bg-orange-100 text-orange-800';\\nif (st === 'STAGE_2_WARNING') return 'bg-amber-100 text-amber-800';\\nif (st === 'RECOVERED' || st === 'SETTLED') return 'bg-emerald-100 text-emerald-800';\\nreturn 'bg-sky-100 text-sky-800';\\n},\\nget kpis() {\\nconst open = this.cases.filter(c => c.recoveryStage !== 'RECOVERED' && c.recoveryStage !== 'SETTLED');\\nreturn {\\nopenCases: open.length,\\nstage4Count: open.filter(c => c.recoveryStage === 'STAGE_4_IOT_LOCK_DISPATCH').length,\\natRiskInr: open.reduce((s, c) => s + Number(c.outstandingDuesInr || 0), 0),\\nevsHeld: open.filter(c => c.vehicleId && c.vehicleId !== 'NONE').length,\\nslaBreaches: open.filter(c => c.slaStatus === 'SLA_BREACHED').length,\\nclosedCount: this.cases.filter(c => c.recoveryStage === 'RECOVERED' || c.recoveryStage === 'SETTLED').length,\\n};\\n},\\nget filteredCases() {\\nconst q = this.searchQuery.trim().toLowerCase();\\nreturn this.cases\\n.filter(c => this.hubFilter === 'ALL' || c.hub === this.hubFilter)\\n.filter(c => {\\nconst isClosed = c.recoveryStage === 'RECOVERED' || c.recoveryStage === 'SETTLED';\\nif (this.stageFilter === 'OPEN') return !isClosed;\\nif (this.stageFilter === 'CLOSED') return isClosed;\\nif (this.stageFilter === 'SLA_BREACHED') return !isClosed && c.slaStatus === 'SLA_BREACHED';\\nif (this.stageFilter === 'STAGE_4_IOT_LOCK_DISPATCH') return !isClosed && c.recoveryStage === 'STAGE_4_IOT_LOCK_DISPATCH';\\nreturn true;\\n})\\n.filter(c => !q || (c.driverName + ' ' + c.driverId + ' ' + c.vehicleId + ' ' + c.assignedRunnerName).toLowerCase().includes(q))\\n.sort((a, b) => Number(b.riskScore || 0) - Number(a.riskScore || 0));\\n},\\nasync runAction(c, action, amountInr = null, runnerId = null) {\\nthis.busyCaseId = c.caseId;\\ntry {\\nconst body = { caseId: c.caseId, action };\\nif (action === 'LOG_PAYMENT') body.amountInr = Math.max(1, Math.round(Number(amountInr || c.outstandingDuesInr || 0)));\\nif (action === 'REASSIGN_RUNNER') body.runnerId = runnerId;\\nconst res = await fetch('/webhook/recovery-console/action', {\\nmethod: 'POST',\\nheaders: { 'Content-Type': 'application/json' },\\nbody: JSON.stringify(body),\\n});\\nconst data = await res.json();\\nif (!res.ok) {\\nthis.showToast(data.message || 'Action failed', 'error');\\nreturn;\\n}\\nif (data.updatedCase) {\\nconst idx = this.cases.findIndex(x => x.caseId === c.caseId);\\nif (idx !== -1) {\\nthis.cases[idx] = {\\n...this.cases[idx],\\n...data.updatedCase,\\ndossier: this.parseDossier(data.updatedCase.dossierJson_object || this.cases[idx].dossier),\\n};\\n}\\n}\\nif (Array.isArray(data.runners)) {\\nthis.runners = data.runners;\\n}\\nthis.showToast(data.message || 'Updated and synced to Google Sheets', 'ok');\\n} catch (err) {\\nthis.showToast('Network error updating case', 'error');\\n} finally {\\nthis.busyCaseId = null;\\n}\\n},\\n};\\n}\\n</script>\\n</body>\\n</html>\";\nconst rawCases = $(\"Get All Recovery Cases\").all().map(i => i.json).filter(r => r && r.caseId);\nconst rawRunners = $(\"Get All Field Runners\").all().map(i => i.json).filter(r => r && r.runnerId);\nconst payloadStr = JSON.stringify({ cases: rawCases, runners: rawRunners });\nconst encoded = Buffer.from(payloadStr, \"utf8\").toString(\"base64\");\nconst html = htmlTemplate.replace(\"__DATA_PLACEHOLDER__\", encoded);\nreturn [{ json: { html } }];"
+      },
+      "notes": "Generated from smarte_recovery_console/console.html; injects base64 Data Table payload at runtime.",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "09a027a3-067f-4ea5-991d-f69e89c812de",
+      "name": "Respond Runner Console HTML",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1168,
+        128
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $(\"Build Runner Console HTML\").item.json.html }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "16329a09-c688-4ad8-b1d5-9cd9e8378c79",
+      "name": "Respond 500 Console Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1168,
+        352
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { error: \"internal_error\", message: \"Unable to load Smart EV recovery console state\" } }}",
+        "options": {
+          "responseCode": 500,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "e28cf0af-0f5e-4bf4-8076-a32c6a9f27c1",
+      "name": "POST Runner Action",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        320
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "recovery-console/action",
+        "authentication": "none",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "3db6a4d4-6f2c-45c0-aa4b-4893ba6c788a"
+    },
+    {
+      "id": "ce1f8016-ce20-4c78-9aac-c7b3c4b58fee",
+      "name": "Validate Action Payload",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        272,
+        448
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "res",
+              "name": "result",
+              "type": "object",
+              "value": "={{ (() => {\n  const rawReq = $(\"POST Runner Action\").item.json || {};\n  const body = rawReq.body && typeof rawReq.body === \"object\" ? rawReq.body : rawReq;\n  const errors = [];\n  const REQUIRED_SCHEMA = {\n    type: \"object\",\n    properties: {\n      caseId: { type: \"string\", minLength: 1, description: \"Recovery Case ID (e.g. REC-DRV-1047)\" },\n      action: { type: \"string\", enum: [\"AUTHORIZE_IOT_LOCK\", \"MARK_RECOVERED\", \"LOG_PAYMENT\", \"REASSIGN_RUNNER\"], description: \"Field action operation\" },\n      amountInr: { type: \"number\", minimum: 1, description: \"Required payment amount in INR when action is LOG_PAYMENT\" },\n      runnerId: { type: \"string\", minLength: 1, description: \"Required target runnerId when action is REASSIGN_RUNNER\" }\n    },\n    required: [\"caseId\", \"action\"],\n    additionalProperties: false\n  };\n  if (!(\"caseId\" in body) || typeof body.caseId !== \"string\" || body.caseId.trim().length < 1) {\n    errors.push({ p: \"caseId\", m: \"Missing or invalid string caseId\", d: \"Recovery Case ID\" });\n  }\n  const allowedActions = [\"AUTHORIZE_IOT_LOCK\", \"MARK_RECOVERED\", \"LOG_PAYMENT\", \"REASSIGN_RUNNER\"];\n  if (!(\"action\" in body) || allowedActions.indexOf(body.action) === -1) {\n    errors.push({ p: \"action\", m: \"Invalid action; must be one of \" + allowedActions.join(\", \"), d: \"Field action operation\" });\n  }\n  if (body.action === \"LOG_PAYMENT\") {\n    const amt = Number(body.amountInr);\n    if (!Number.isFinite(amt) || amt <= 0) {\n      errors.push({ p: \"amountInr\", m: \"Expected positive numeric amountInr for LOG_PAYMENT\", d: \"Payment amount in INR\" });\n    }\n  }\n  if (body.action === \"REASSIGN_RUNNER\") {\n    if (typeof body.runnerId !== \"string\" || body.runnerId.trim().length < 1) {\n      errors.push({ p: \"runnerId\", m: \"Missing target runnerId string for REASSIGN_RUNNER\", d: \"Target Field Runner ID\" });\n    }\n  }\n  if (errors.length === 0) return { valid: true, validationError: null };\n  const lines = errors.map(function (e) { return \"• \" + e.p + \": \" + e.m; });\n  const details = {};\n  for (let i = 0; i < errors.length; i++) details[errors[i].p] = errors[i].m;\n  return {\n    valid: false,\n    validationError: \"Validation failed (\" + errors.length + \" issue\" + (errors.length > 1 ? \"s\" : \"\") + \"):\\n\" + lines.join(\"\\n\"),\n    details,\n    requiredSchema: REQUIRED_SCHEMA\n  };\n})() }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "32773969-d259-4f88-846e-564d8b8daebb",
+      "name": "Is Payload Valid",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        496,
+        448
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "valid-cond",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ $(\"Validate Action Payload\").item.json.result.valid }}",
+              "rightValue": false
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "2f7da64e-b073-4a2c-8f5b-ea3be7e72df6",
+      "name": "Fetch Target Case",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        800,
+        1456
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_RECOVERY_CASES_TABLE_ID",
+          "cachedResultName": "Recovery Cases"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "caseId",
+              "condition": "eq",
+              "keyValue": "={{ String($(\"POST Runner Action\").item.json.body?.caseId ?? $(\"POST Runner Action\").item.json.caseId ?? \"\").trim() }}"
+            }
+          ]
+        },
+        "returnAll": false,
+        "limit": 1
+      },
+      "notes": "alwaysOutputData enabled so non-existent caseId cleanly triggers 404 branch.",
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "2ca49c84-321d-4fd9-8028-bb5fdf22b61d",
+      "name": "Respond 400 Validation Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        912,
+        416
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { error: \"validation_error\", message: $(\"Validate Action Payload\").item.json.result.validationError, details: $(\"Validate Action Payload\").item.json.result.details, request_schema: $(\"Validate Action Payload\").item.json.result.requiredSchema } }}",
+        "options": {
+          "responseCode": 400,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "ba6a3c6e-de29-41c3-8aef-7a740488e6fa",
+      "name": "Does Case Exist",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1024,
+        1392
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "case-exists",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              },
+              "leftValue": "={{ $(\"Fetch Target Case\").item.json.caseId || \"\" }}",
+              "rightValue": ""
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "4d9ef62d-20b6-4f1d-ab30-55b07193ea3a",
+      "name": "Fetch Field Runners State",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1248,
+        1296
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_FIELD_RUNNERS_TABLE_ID",
+          "cachedResultName": "Field Runners"
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "244e7bec-6164-4de6-ad5e-c20799f6c7a4",
+      "name": "Respond 404 Case Not Found",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1248,
+        1840
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { error: \"not_found\", message: \"Recovery case \" + String($(\"POST Runner Action\").item.json.body?.caseId ?? $(\"POST Runner Action\").item.json.caseId ?? \"\") + \" not found\" } }}",
+        "options": {
+          "responseCode": 404,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "0fea2ca3-00cd-49fd-a9fb-ec19406aed9e",
+      "name": "Compute Action Mutations",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1472,
+        1216
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const rawReq = $(\"POST Runner Action\").first().json || {};\nconst req = rawReq.body && typeof rawReq.body === \"object\" ? rawReq.body : rawReq;\nconst cur = $(\"Fetch Target Case\").first().json;\nconst runners = $(\"Fetch Field Runners State\").all().map(i => i.json).filter(r => r && r.runnerId);\nconst action = String(req.action || \"\").trim();\nconst nowIso = new Date().toISOString();\nconst runnerMap = new Map(runners.map(r => [String(r.runnerId), { ...r }]));\nlet nextStage = String(cur.recoveryStage || \"STAGE_1_NUDGE\");\nlet nextIot = String(cur.iotLockStatus || \"NOT_REQUIRED\");\nlet nextDues = Number(cur.outstandingDuesInr || 0);\nlet nextSla = String(cur.slaStatus || \"ON_TRACK\");\nlet nextRunnerId = String(cur.assignedRunnerId || \"\");\nlet nextRunnerName = String(cur.assignedRunnerName || \"\");\nlet nextSummary = String(cur.lastActionSummary || \"\");\nlet dossierObj = {}; try { dossierObj = typeof cur.dossierJson_object === \"string\" ? JSON.parse(cur.dossierJson_object || \"{}\") : (cur.dossierJson_object || {}); } catch (e) {}\nlet driverSheetStatus = String(dossierObj.driverStatus || \"Inactive\");\nlet shouldUpdateFleet = false;\nlet primaryRunnerUpdate = null;\nlet secondaryRunnerUpdate = null;\nlet responseMessage = \"Updated\";\nif (action === \"AUTHORIZE_IOT_LOCK\") {\n  nextIot = \"AUTHORIZED\";\n  nextSummary = \"[IOT LOCK AUTHORIZED] Ready for field pickup (\" + cur.vehicleId + \")\";\n  responseMessage = \"IoT Lock authorized for \" + cur.vehicleId;\n} else if (action === \"MARK_RECOVERED\") {\n  nextStage = \"RECOVERED\";\n  nextIot = \"CLEARED\";\n  nextSla = \"CLOSED\";\n  nextSummary = \"[RECOVERED] Asset secured & synced to Fleet Inventory\";\n  shouldUpdateFleet = Boolean(cur.vehicleId && cur.vehicleId !== \"NONE\");\n  driverSheetStatus = \"Churned\";\n  const oldR = runnerMap.get(nextRunnerId);\n  if (oldR) {\n    oldR.activeCaseLoad = Math.max(0, Number(oldR.activeCaseLoad || 0) - 1);\n    oldR.recoveredCount = Number(oldR.recoveredCount || 0) + 1;\n    primaryRunnerUpdate = { runnerId: oldR.runnerId, activeCaseLoad: oldR.activeCaseLoad, recoveredCount: oldR.recoveredCount };\n  }\n  responseMessage = \"EV \" + cur.vehicleId + \" marked recovered & synced to Google Sheets\";\n} else if (action === \"LOG_PAYMENT\") {\n  const paid = Math.max(1, Math.round(Number(req.amountInr || 0)));\n  nextDues = Math.max(0, nextDues - paid);\n  if (nextDues === 0) {\n    nextStage = \"SETTLED\";\n    nextIot = cur.iotLockStatus === \"AUTHORIZED\" ? \"CLEARED\" : cur.iotLockStatus;\n    nextSla = \"CLOSED\";\n    driverSheetStatus = \"Active\";\n    const oldR = runnerMap.get(nextRunnerId);\n    if (oldR) {\n      oldR.activeCaseLoad = Math.max(0, Number(oldR.activeCaseLoad || 0) - 1);\n      primaryRunnerUpdate = { runnerId: oldR.runnerId, activeCaseLoad: oldR.activeCaseLoad, recoveredCount: Number(oldR.recoveredCount || 0) };\n    }\n    nextSummary = \"[SETTLED] Paid Rs.\" + paid + \" -> balance Rs.0\";\n  } else {\n    nextSummary = \"[PARTIAL PAY] Paid Rs.\" + paid + \" -> remaining Rs.\" + nextDues;\n  }\n  responseMessage = \"Logged payment Rs.\" + paid + \"; remaining dues Rs.\" + nextDues;\n} else if (action === \"REASSIGN_RUNNER\") {\n  const targetId = String(req.runnerId || \"\").trim();\n  const newR = runnerMap.get(targetId);\n  if (!newR) throw new Error(\"Unknown runnerId: \" + targetId);\n  const oldR = runnerMap.get(nextRunnerId);\n  if (oldR && oldR.runnerId !== newR.runnerId) {\n    oldR.activeCaseLoad = Math.max(0, Number(oldR.activeCaseLoad || 0) - 1);\n    secondaryRunnerUpdate = { runnerId: oldR.runnerId, activeCaseLoad: oldR.activeCaseLoad, recoveredCount: Number(oldR.recoveredCount || 0) };\n  }\n  if (!oldR || oldR.runnerId !== newR.runnerId) {\n    newR.activeCaseLoad = Number(newR.activeCaseLoad || 0) + 1;\n    primaryRunnerUpdate = { runnerId: newR.runnerId, activeCaseLoad: newR.activeCaseLoad, recoveredCount: Number(newR.recoveredCount || 0) };\n  }\n  nextRunnerId = newR.runnerId;\n  nextRunnerName = newR.runnerName;\n  nextSummary = \"[REASSIGNED] -> \" + nextRunnerName;\n  responseMessage = \"Case reassigned to \" + nextRunnerName;\n}\nconst updatedCase = {\n  caseId: cur.caseId,\n  driverId: cur.driverId,\n  driverName: cur.driverName,\n  phone: cur.phone,\n  hub: cur.hub,\n  vehicleId: cur.vehicleId,\n  daysOverdue: cur.daysOverdue,\n  outstandingDuesInr: nextDues,\n  recoveryStage: nextStage,\n  iotLockStatus: nextIot,\n  touchCount: Number(cur.touchCount || 0),\n  riskScore: nextStage === \"RECOVERED\" || nextStage === \"SETTLED\" ? 0 : Number(cur.riskScore || 0),\n  assignedRunnerId: nextRunnerId,\n  assignedRunnerName: nextRunnerName,\n  slaStatus: nextSla,\n  hinglishScript: cur.hinglishScript,\n  lastActionSummary: nextSummary,\n  dossierJson_object: cur.dossierJson_object,\n  lastTouchAt: nowIso,\n};\nreturn [{ json: {\n  action,\n  updatedCase,\n  driverSheetStatus,\n  shouldUpdateFleet,\n  hasPrimaryRunnerUpdate: Boolean(primaryRunnerUpdate),\n  primaryRunnerUpdate: primaryRunnerUpdate || { runnerId: \"\", activeCaseLoad: 0, recoveredCount: 0 },\n  hasSecondaryRunnerUpdate: Boolean(secondaryRunnerUpdate),\n  secondaryRunnerUpdate: secondaryRunnerUpdate || { runnerId: \"\", activeCaseLoad: 0, recoveredCount: 0 },\n  runnersAfter: Array.from(runnerMap.values()),\n  responseMessage,\n} }];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "25e772a8-1a3f-4e42-bc0e-563b2db46f2c",
+      "name": "Update Recovery Case Row",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1696,
+        1152
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_RECOVERY_CASES_TABLE_ID",
+          "cachedResultName": "Recovery Cases"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "caseId",
+              "condition": "eq",
+              "keyValue": "={{ $(\"Compute Action Mutations\").first().json.updatedCase.caseId }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "outstandingDuesInr": "={{ $(\"Compute Action Mutations\").first().json.updatedCase.outstandingDuesInr }}",
+            "recoveryStage": "={{ $(\"Compute Action Mutations\").first().json.updatedCase.recoveryStage }}",
+            "iotLockStatus": "={{ $(\"Compute Action Mutations\").first().json.updatedCase.iotLockStatus }}",
+            "riskScore": "={{ $(\"Compute Action Mutations\").first().json.updatedCase.riskScore }}",
+            "assignedRunnerId": "={{ $(\"Compute Action Mutations\").first().json.updatedCase.assignedRunnerId }}",
+            "assignedRunnerName": "={{ $(\"Compute Action Mutations\").first().json.updatedCase.assignedRunnerName }}",
+            "slaStatus": "={{ $(\"Compute Action Mutations\").first().json.updatedCase.slaStatus }}",
+            "lastActionSummary": "={{ $(\"Compute Action Mutations\").first().json.updatedCase.lastActionSummary }}",
+            "lastTouchAt": "={{ $(\"Compute Action Mutations\").first().json.updatedCase.lastTouchAt }}"
+          },
+          "schema": [
+            {
+              "id": "outstandingDuesInr",
+              "displayName": "outstandingDuesInr",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "recoveryStage",
+              "displayName": "recoveryStage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "iotLockStatus",
+              "displayName": "iotLockStatus",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "riskScore",
+              "displayName": "riskScore",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "assignedRunnerId",
+              "displayName": "assignedRunnerId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "assignedRunnerName",
+              "displayName": "assignedRunnerName",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "slaStatus",
+              "displayName": "slaStatus",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "lastActionSummary",
+              "displayName": "lastActionSummary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "lastTouchAt",
+              "displayName": "lastTouchAt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "18f2d9ae-673e-4899-9d5d-00cd2391d83e",
+      "name": "Has Primary Runner Update",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1920,
+        1072
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "pri-run",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ $(\"Compute Action Mutations\").first().json.hasPrimaryRunnerUpdate }}",
+              "rightValue": false
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "4201a702-dd47-4a0d-a6bb-0cbce15b463b",
+      "name": "Update Primary Runner Metrics",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2144,
+        1008
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_FIELD_RUNNERS_TABLE_ID",
+          "cachedResultName": "Field Runners"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "runnerId",
+              "condition": "eq",
+              "keyValue": "={{ $(\"Compute Action Mutations\").first().json.primaryRunnerUpdate.runnerId }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "activeCaseLoad": "={{ $(\"Compute Action Mutations\").first().json.primaryRunnerUpdate.activeCaseLoad }}",
+            "recoveredCount": "={{ $(\"Compute Action Mutations\").first().json.primaryRunnerUpdate.recoveredCount }}"
+          },
+          "schema": [
+            {
+              "id": "activeCaseLoad",
+              "displayName": "activeCaseLoad",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "recoveredCount",
+              "displayName": "recoveredCount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "8a529243-4089-4446-a27e-729f28b6c7dc",
+      "name": "After Runner Sync",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2368,
+        928
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "cceffe2a-001c-45ee-a93c-28f23cebb28c",
+      "name": "Has Previous Runner Update",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2592,
+        928
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "sec-run",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ $(\"Compute Action Mutations\").first().json.hasSecondaryRunnerUpdate }}",
+              "rightValue": false
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "2c26f2f1-14ed-4c4e-9350-d7ca963cfd74",
+      "name": "Decrement Previous Runner Load",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2816,
+        784
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_FIELD_RUNNERS_TABLE_ID",
+          "cachedResultName": "Field Runners"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "runnerId",
+              "condition": "eq",
+              "keyValue": "={{ $(\"Compute Action Mutations\").first().json.secondaryRunnerUpdate.runnerId }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "activeCaseLoad": "={{ $(\"Compute Action Mutations\").first().json.secondaryRunnerUpdate.activeCaseLoad }}"
+          },
+          "schema": [
+            {
+              "id": "activeCaseLoad",
+              "displayName": "activeCaseLoad",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "8ce35a92-01bd-44b6-933e-645553f8175d",
+      "name": "Release Scooter In Sheet",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        3040,
+        640
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "upd-fleet",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ $(\"Compute Action Mutations\").first().json.shouldUpdateFleet }}",
+              "rightValue": false
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "415a4a93-0031-4f31-97f3-42f31ba6c15a",
+      "name": "Sync Fleet Inventory To Idle",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        3264,
+        576
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "update",
+        "authentication": "oAuth2",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_FLEET_SPREADSHEET_ID",
+          "cachedResultName": "Untitled spreadsheet"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": 905851502,
+          "cachedResultName": "Fleet Inventory"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "vehicle_id"
+          ],
+          "value": {
+            "vehicle_id": "={{ $(\"Compute Action Mutations\").first().json.updatedCase.vehicleId }}",
+            "status": "Idle",
+            "driver_assigned": ""
+          },
+          "schema": [
+            {
+              "id": "vehicle_id",
+              "displayName": "vehicle_id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "driver_assigned",
+              "displayName": "driver_assigned",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        },
+        "options": {
+          "cellFormat": "USER_ENTERED"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "web-clint"
+        }
+      }
+    },
+    {
+      "id": "19b71019-4f1d-4c9b-a066-3c9aa8b2ff43",
+      "name": "After Fleet Sync",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        3488,
+        496
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "d2f75309-e20b-4357-9ac0-488b53f9fbab",
+      "name": "Route Sheet Sync Action",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        3712,
+        480
+      ],
+      "parameters": {
+        "mode": "rules",
+        "rules": {
+          "values": [
+            {
+              "outputKey": "mark_recovered",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "version": 2,
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "rec-act",
+                    "leftValue": "={{ $(\"Compute Action Mutations\").first().json.action }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "MARK_RECOVERED"
+                  }
+                ]
+              }
+            },
+            {
+              "outputKey": "log_payment",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "version": 2,
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "pay-act",
+                    "leftValue": "={{ $(\"Compute Action Mutations\").first().json.action }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "LOG_PAYMENT"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "No Sheet Sync Needed"
+        }
+      }
+    },
+    {
+      "id": "441aba3d-be14-4891-9ee5-8f910f212d28",
+      "name": "Mark Driver Churned In Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        3936,
+        352
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "update",
+        "authentication": "oAuth2",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_FLEET_SPREADSHEET_ID",
+          "cachedResultName": "Untitled spreadsheet"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": 2120718602,
+          "cachedResultName": "Driver Roster"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "driver_id"
+          ],
+          "value": {
+            "driver_id": "={{ $(\"Compute Action Mutations\").first().json.updatedCase.driverId }}",
+            "status": "Churned"
+          },
+          "schema": [
+            {
+              "id": "driver_id",
+              "displayName": "driver_id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        },
+        "options": {
+          "cellFormat": "USER_ENTERED"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "web-clint"
+        }
+      }
+    },
+    {
+      "id": "6641865f-7466-45ad-ae82-661c7776d7b7",
+      "name": "Update Driver Dues In Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        3936,
+        544
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "update",
+        "authentication": "oAuth2",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_FLEET_SPREADSHEET_ID",
+          "cachedResultName": "Untitled spreadsheet"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": 2120718602,
+          "cachedResultName": "Driver Roster"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "driver_id"
+          ],
+          "value": {
+            "driver_id": "={{ $(\"Compute Action Mutations\").first().json.updatedCase.driverId }}",
+            "outstanding_dues_inr": "={{ $(\"Compute Action Mutations\").first().json.updatedCase.outstandingDuesInr }}",
+            "status": "={{ $(\"Compute Action Mutations\").first().json.driverSheetStatus }}"
+          },
+          "schema": [
+            {
+              "id": "driver_id",
+              "displayName": "driver_id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "outstanding_dues_inr",
+              "displayName": "outstanding_dues_inr",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        },
+        "options": {
+          "cellFormat": "USER_ENTERED"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "web-clint"
+        }
+      }
+    },
+    {
+      "id": "cc8fae46-7400-4b90-a33a-dee381092545",
+      "name": "Respond 200 Action Success",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        4160,
+        528
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true, message: $(\"Compute Action Mutations\").first().json.responseMessage, updatedCase: $(\"Compute Action Mutations\").first().json.updatedCase, runners: $(\"Compute Action Mutations\").first().json.runnersAfter } }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "c19e311e-fe67-45b9-b4e7-93c4ffc86294",
+      "name": "Respond 500 API Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        4160,
+        1296
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ (() => { const msg = String($json.error?.message || $json.message || \"Internal server error\"); if (msg.includes(\"Unknown runnerId\")) return { error: \"invalid_input\", message: msg }; if (msg.includes(\"Google Sheets\")) return { error: \"upstream_error\", message: \"Google Sheets sync failed while updating fleet ledger\" }; return { error: \"internal_error\", message: \"Recovery console operation failed\" }; })() }}",
+        "options": {
+          "responseCode": "={{ (() => { const msg = String($json.error?.message || $json.message || \"\"); if (msg.includes(\"Unknown runnerId\")) return 400; if (msg.includes(\"Google Sheets\")) return 502; return 500; })() }}",
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "GET Recovery Console": {
+      "main": [
+        [
+          {
+            "node": "Start Console Load",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start Console Load": {
+      "main": [
+        [
+          {
+            "node": "Get All Recovery Cases",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get All Field Runners",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get All Recovery Cases": {
+      "main": [
+        [
+          {
+            "node": "Merge Console State",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 500 Console Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get All Field Runners": {
+      "main": [
+        [
+          {
+            "node": "Merge Console State",
+            "type": "main",
+            "index": 1
+          }
+        ],
+        [
+          {
+            "node": "Respond 500 Console Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Console State": {
+      "main": [
+        [
+          {
+            "node": "Build Runner Console HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Runner Console HTML": {
+      "main": [
+        [
+          {
+            "node": "Respond Runner Console HTML",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 500 Console Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST Runner Action": {
+      "main": [
+        [
+          {
+            "node": "Validate Action Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Action Payload": {
+      "main": [
+        [
+          {
+            "node": "Is Payload Valid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Payload Valid": {
+      "main": [
+        [
+          {
+            "node": "Fetch Target Case",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 400 Validation Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Target Case": {
+      "main": [
+        [
+          {
+            "node": "Does Case Exist",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 500 API Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Does Case Exist": {
+      "main": [
+        [
+          {
+            "node": "Fetch Field Runners State",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 404 Case Not Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Field Runners State": {
+      "main": [
+        [
+          {
+            "node": "Compute Action Mutations",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 500 API Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute Action Mutations": {
+      "main": [
+        [
+          {
+            "node": "Update Recovery Case Row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 500 API Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Recovery Case Row": {
+      "main": [
+        [
+          {
+            "node": "Has Primary Runner Update",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 500 API Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Primary Runner Update": {
+      "main": [
+        [
+          {
+            "node": "Update Primary Runner Metrics",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "After Runner Sync",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Primary Runner Metrics": {
+      "main": [
+        [
+          {
+            "node": "After Runner Sync",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 500 API Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "After Runner Sync": {
+      "main": [
+        [
+          {
+            "node": "Has Previous Runner Update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Previous Runner Update": {
+      "main": [
+        [
+          {
+            "node": "Decrement Previous Runner Load",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Release Scooter In Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decrement Previous Runner Load": {
+      "main": [
+        [
+          {
+            "node": "Release Scooter In Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 500 API Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Release Scooter In Sheet": {
+      "main": [
+        [
+          {
+            "node": "Sync Fleet Inventory To Idle",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "After Fleet Sync",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sync Fleet Inventory To Idle": {
+      "main": [
+        [
+          {
+            "node": "After Fleet Sync",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 500 API Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "After Fleet Sync": {
+      "main": [
+        [
+          {
+            "node": "Route Sheet Sync Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Sheet Sync Action": {
+      "main": [
+        [
+          {
+            "node": "Mark Driver Churned In Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update Driver Dues In Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 200 Action Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Driver Churned In Sheet": {
+      "main": [
+        [
+          {
+            "node": "Respond 200 Action Success",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 500 API Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Driver Dues In Sheet": {
+      "main": [
+        [
+          {
+            "node": "Respond 200 Action Success",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 500 API Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "errorWorkflow": "YOUR_ERROR_WORKFLOW_ID",
+    "timezone": "Asia/Kolkata"
+  },
+  "tags": [
+    "fleet ops",
+    "recovery",
+    "web app",
+    "smart ev"
+  ],
+  "description": "Serves the live mobile-first Smart EV Recovery Runner Console SPA and processes field actions (IoT lock authorization, EV recovery, payments, runner reassignment) with atomic validation and bidirectional Google Sheets + Data Tables synchronization."
+}

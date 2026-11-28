@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart EV Field Recovery &amp; Runner Console</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js"></script>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen">
+  <div x-data="recoveryApp()" x-init="init()" class="max-w-7xl mx-auto px-4 py-5">
+    <!-- Top Header -->
+    <header class="bg-slate-900 text-white rounded-2xl p-5 shadow-lg mb-5">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <div class="text-xs font-bold uppercase tracking-wider text-sky-400">Smart EV Gurugram Operations &bull; Prototype #2</div>
+          <h1 class="text-2xl font-bold mt-1">Delinquent Asset Recovery &amp; Runner Console</h1>
+          <p class="text-xs text-slate-300 mt-1">Live sync across Kapashera (GGN) &amp; Gurugram Main (GGN) &rarr; Google Sheets Ledger</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <span x-show="toast.text" x-text="toast.text" :class="toast.type === 'error' ? 'bg-red-500/20 text-red-200 border-red-400/40' : 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40'" class="text-xs px-3 py-1.5 rounded-lg border font-medium"></span>
+          <button @click="reloadConsole()" class="px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold rounded-lg transition">Refresh Live State</button>
+        </div>
+      </div>
+
+      <!-- KPI Strip -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mt-5">
+        <div class="bg-slate-800/80 rounded-xl p-3 border border-slate-700">
+          <div class="text-[11px] uppercase text-slate-400">Active Open Cases</div>
+          <div class="text-2xl font-bold mt-1" x-text="kpis.openCases"></div>
+          <div class="text-[11px] text-amber-300 mt-0.5" x-text="kpis.stage4Count + ' Stage 4 P1 Locks'"></div>
+        </div>
+        <div class="bg-slate-800/80 rounded-xl p-3 border border-slate-700">
+          <div class="text-[11px] uppercase text-slate-400">Open Dues At Risk</div>
+          <div class="text-2xl font-bold text-amber-400 mt-1" x-text="formatInr(kpis.atRiskInr)"></div>
+          <div class="text-[11px] text-slate-300 mt-0.5">Live Google Sheet + Case State</div>
+        </div>
+        <div class="bg-slate-800/80 rounded-xl p-3 border border-slate-700">
+          <div class="text-[11px] uppercase text-slate-400">EVs Held In Field</div>
+          <div class="text-2xl font-bold text-rose-400 mt-1" x-text="kpis.evsHeld"></div>
+          <div class="text-[11px] text-slate-300 mt-0.5">Unreturned Rented Assets</div>
+        </div>
+        <div class="bg-slate-800/80 rounded-xl p-3 border border-slate-700">
+          <div class="text-[11px] uppercase text-slate-400">SLA Breaches (&gt;24h)</div>
+          <div class="text-2xl font-bold text-red-400 mt-1" x-text="kpis.slaBreaches"></div>
+          <div class="text-[11px] text-emerald-300 mt-0.5" x-text="kpis.closedCount + ' Recovered / Settled'"></div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Runner Capacity & Load Bar -->
+    <section class="mb-5">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="text-sm font-bold text-slate-700 uppercase tracking-wide">Field Recovery Runners (Load-Balanced Capacity)</h2>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <template x-for="r in runners" :key="r.runnerId">
+          <div class="bg-white rounded-xl p-3.5 shadow-sm border border-slate-200 flex flex-col justify-between">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="font-bold text-sm text-slate-900" x-text="r.runnerName"></div>
+                <div class="text-[11px] text-slate-500" x-text="r.primaryHub"></div>
+              </div>
+              <span :class="r.isOnShift ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'" class="text-[10px] font-bold px-2 py-0.5 rounded-full" x-text="r.isOnShift ? 'ON SHIFT' : 'OFF SHIFT'"></span>
+            </div>
+            <div class="text-[11px] text-slate-500 mt-1.5" x-text="r.zoneCoverage"></div>
+            <div class="mt-3 flex items-center justify-between text-xs">
+              <span class="font-semibold text-slate-700">Load: <span x-text="r.activeCaseLoad + ' / ' + r.maxDailyLoad"></span></span>
+              <span class="text-emerald-700 font-semibold" x-text="r.recoveredCount + ' recovered'"></span>
+            </div>
+            <div class="w-full bg-slate-100 h-1.5 rounded-full mt-1.5 overflow-hidden">
+              <div class="h-1.5 rounded-full transition-all" :class="r.activeCaseLoad >= r.maxDailyLoad ? 'bg-red-500' : 'bg-sky-600'" :style="'width:' + Math.min(100, Math.round((r.activeCaseLoad / (r.maxDailyLoad || 5)) * 100)) + '%'"></div>
+            </div>
+          </div>
+        </template>
+      </div>
+    </section>
+
+    <!-- Filters -->
+    <section class="bg-white rounded-xl p-3.5 shadow-sm border border-slate-200 mb-5 flex flex-col md:flex-row gap-3 md:items-center md:justify-between">
+      <div class="flex flex-wrap gap-1.5">
+        <button @click="hubFilter = 'ALL'" :class="hubFilter === 'ALL' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'" class="px-3 py-1.5 rounded-lg text-xs font-semibold">All Hubs</button>
+        <button @click="hubFilter = 'Gurugram Main (GGN)'" :class="hubFilter === 'Gurugram Main (GGN)' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'" class="px-3 py-1.5 rounded-lg text-xs font-semibold">Gurugram Main (GGN)</button>
+        <button @click="hubFilter = 'Kapashera (GGN)'" :class="hubFilter === 'Kapashera (GGN)' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'" class="px-3 py-1.5 rounded-lg text-xs font-semibold">Kapashera (GGN)</button>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <select x-model="stageFilter" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white font-medium">
+          <option value="OPEN">Open Active Queue</option>
+          <option value="STAGE_4_IOT_LOCK_DISPATCH">Stage 4: IoT Lock &amp; Pickup Only</option>
+          <option value="SLA_BREACHED">SLA Breaches Only</option>
+          <option value="CLOSED">Recovered / Settled</option>
+          <option value="ALL">All Cases</option>
+        </select>
+        <input x-model="searchQuery" type="text" placeholder="Search driver, plate, runner..." class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs w-56" />
+      </div>
+    </section>
+
+    <!-- Empty State -->
+    <div x-show="filteredCases.length === 0" class="bg-white rounded-xl p-10 text-center border border-slate-200 shadow-sm">
+      <div class="text-base font-bold text-slate-800">No recovery cases match the current filter</div>
+      <p class="text-xs text-slate-500 mt-1">Run the Delinquent Recovery Sweep workflow or change your Hub / Stage filter above.</p>
+    </div>
+
+    <!-- Recovery Cases Grid -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <template x-for="c in filteredCases" :key="c.caseId">
+        <article class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-col justify-between" :class="c.slaStatus === 'SLA_BREACHED' && c.recoveryStage !== 'RECOVERED' && c.recoveryStage !== 'SETTLED' ? 'ring-2 ring-red-400' : ''">
+          <div>
+            <!-- Case Header -->
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-bold text-base text-slate-900" x-text="c.driverName"></span>
+                  <span class="text-[11px] font-mono bg-slate-100 text-slate-600 px-2 py-0.5 rounded" x-text="c.driverId"></span>
+                  <span class="text-[11px] font-semibold bg-sky-50 text-sky-800 px-2 py-0.5 rounded" x-text="c.hub"></span>
+                </div>
+                <div class="text-xs text-slate-500 mt-1 flex items-center gap-3 flex-wrap">
+                  <a :href="'tel:' + c.phone" class="text-sky-700 font-semibold hover:underline" x-text="c.phone"></a>
+                  <span>Risk: <strong x-text="c.riskScore + '/100'"></strong></span>
+                  <span>Touch #<strong x-text="c.touchCount"></strong></span>
+                </div>
+              </div>
+              <div class="flex flex-col items-end gap-1">
+                <span :class="stageColor(c.recoveryStage)" class="text-[10px] font-bold px-2.5 py-1 rounded-full" x-text="c.recoveryStage.replaceAll('_', ' ')"></span>
+                <span x-show="c.slaStatus === 'SLA_BREACHED'" class="text-[10px] font-bold bg-red-600 text-white px-2 py-0.5 rounded-full">SLA BREACHED &gt;24H</span>
+              </div>
+            </div>
+
+            <!-- Dues + Scooter Box -->
+            <div class="grid grid-cols-2 gap-2.5 mt-3 bg-slate-50 rounded-xl p-3 border border-slate-200/80">
+              <div>
+                <div class="text-[10px] uppercase text-slate-500 font-semibold">Pending Dues &amp; Aging</div>
+                <div class="text-lg font-bold text-rose-600" x-text="formatInr(c.outstandingDuesInr) + ' (' + c.daysOverdue + 'd)'"></div>
+              </div>
+              <div>
+                <div class="text-[10px] uppercase text-slate-500 font-semibold">Held EV &amp; IoT Lock State</div>
+                <div class="text-sm font-bold text-slate-900" x-text="c.vehicleId !== 'NONE' ? c.vehicleId : 'No Active EV Held'"></div>
+                <div class="text-[11px] mt-0.5 font-semibold" :class="c.iotLockStatus === 'AUTHORIZED' ? 'text-red-600' : (c.iotLockStatus === 'PENDING_APPROVAL' ? 'text-amber-600' : 'text-slate-500')" x-text="'IoT Lock: ' + c.iotLockStatus"></div>
+              </div>
+            </div>
+
+            <!-- AI Brief + WhatsApp Script -->
+            <div class="mt-3 space-y-2">
+              <div class="text-xs bg-amber-50/70 border border-amber-200 rounded-lg p-2.5">
+                <div class="text-[10px] font-bold uppercase text-amber-900">AI Runner Field Brief (<span x-text="c.assignedRunnerName"></span>)</div>
+                <p class="text-slate-800 mt-0.5" x-text="(c.dossier && c.dossier.runnerBrief) || c.lastActionSummary"></p>
+              </div>
+              <div class="text-xs bg-emerald-50/70 border border-emerald-200 rounded-lg p-2.5 flex items-start justify-between gap-2">
+                <div class="flex-1">
+                  <div class="text-[10px] font-bold uppercase text-emerald-900">Hinglish WhatsApp Script</div>
+                  <p class="text-slate-700 mt-0.5" x-text="c.hinglishScript"></p>
+                </div>
+                <a x-show="waHref(c)" :href="waHref(c)" target="_blank" rel="noopener" class="shrink-0 bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg">WhatsApp &#8599;</a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Controls -->
+          <div class="mt-4 pt-3 border-t border-slate-200 space-y-2.5" x-show="c.recoveryStage !== 'RECOVERED' && c.recoveryStage !== 'SETTLED'">
+            <div class="flex flex-wrap gap-2">
+              <button
+                x-show="c.vehicleId !== 'NONE' && c.iotLockStatus !== 'AUTHORIZED'"
+                @click="runAction(c, 'AUTHORIZE_IOT_LOCK')"
+                :disabled="busyCaseId === c.caseId"
+                class="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white text-xs font-bold rounded-lg">
+                Authorize IoT Lock
+              </button>
+              <button
+                x-show="c.vehicleId !== 'NONE'"
+                @click="runAction(c, 'MARK_RECOVERED')"
+                :disabled="busyCaseId === c.caseId"
+                class="px-3 py-1.5 bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-xs font-bold rounded-lg">
+                Mark EV Recovered
+              </button>
+              <div class="flex items-center gap-1">
+                <input x-model.number="paymentInputs[c.caseId]" type="number" min="1" :placeholder="'INR ' + c.outstandingDuesInr" class="w-24 border border-slate-300 rounded-lg px-2 py-1 text-xs" />
+                <button
+                  @click="runAction(c, 'LOG_PAYMENT', paymentInputs[c.caseId] || c.outstandingDuesInr)"
+                  :disabled="busyCaseId === c.caseId"
+                  class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-bold rounded-lg">
+                  Log Payment
+                </button>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <select x-model="runnerInputs[c.caseId]" class="border border-slate-300 rounded-lg px-2 py-1 text-xs bg-white flex-1">
+                <option value="">-- Reassign Field Runner --</option>
+                <template x-for="r in runners" :key="r.runnerId">
+                  <option :value="r.runnerId" x-text="r.runnerName + ' (' + r.primaryHub + ' | Load ' + r.activeCaseLoad + '/' + r.maxDailyLoad + ')'"></option>
+                </template>
+              </select>
+              <button
+                @click="runAction(c, 'REASSIGN_RUNNER', null, runnerInputs[c.caseId])"
+                :disabled="busyCaseId === c.caseId || !runnerInputs[c.caseId]"
+                class="px-3 py-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-white text-xs font-semibold rounded-lg">
+                Assign
+              </button>
+            </div>
+          </div>
+
+          <div class="mt-3 pt-2 border-t border-slate-100 text-[11px] text-slate-500 flex items-center justify-between" x-text="'Last update: ' + (c.lastActionSummary || 'Active')"></div>
+        </article>
+      </template>
+    </section>
+  </div>
+
+  <script id="__data" type="application/json">__DATA_PLACEHOLDER__</script>
+  <script>
+    function recoveryApp() {
+      return {
+        cases: [],
+        runners: [],
+        hubFilter: 'ALL',
+        stageFilter: 'OPEN',
+        searchQuery: '',
+        busyCaseId: null,
+        paymentInputs: {},
+        runnerInputs: {},
+        toast: { text: '', type: 'ok' },
+        init() {
+          try {
+            const raw = document.getElementById('__data').textContent.trim();
+            const parsed = JSON.parse(atob(raw));
+            this.cases = (parsed.cases || []).map(c => ({
+              ...c,
+              dossier: this.parseDossier(c.dossierJson_object)
+            }));
+            this.runners = parsed.runners || [];
+          } catch (e) {
+            this.showToast('Failed to parse initial console payload', 'error');
+          }
+        },
+        parseDossier(val) {
+          if (!val) return {};
+          if (typeof val === 'object') return val;
+          try { return JSON.parse(val); } catch { return {}; }
+        },
+        reloadConsole() {
+          window.location.reload();
+        },
+        showToast(text, type = 'ok') {
+          this.toast = { text, type };
+          setTimeout(() => { if (this.toast.text === text) this.toast = { text: '', type: 'ok' }; }, 4500);
+        },
+        formatInr(v) {
+          return '₹' + Number(v || 0).toLocaleString('en-IN');
+        },
+        waHref(c) {
+          if (c.dossier && c.dossier.waLink) return c.dossier.waLink;
+          const digits = String(c.phone || '').replace(/[^0-9]/g, '');
+          if (!digits) return '';
+          const phone = digits.length === 10 ? '91' + digits : digits;
+          return 'https://wa.me/' + phone + '?text=' + encodeURIComponent(c.hinglishScript || '');
+        },
+        stageColor(st) {
+          if (st === 'STAGE_4_IOT_LOCK_DISPATCH') return 'bg-red-100 text-red-800';
+          if (st === 'STAGE_3_HUB_ESCALATION') return 'bg-orange-100 text-orange-800';
+          if (st === 'STAGE_2_WARNING') return 'bg-amber-100 text-amber-800';
+          if (st === 'RECOVERED' || st === 'SETTLED') return 'bg-emerald-100 text-emerald-800';
+          return 'bg-sky-100 text-sky-800';
+        },
+        get kpis() {
+          const open = this.cases.filter(c => c.recoveryStage !== 'RECOVERED' && c.recoveryStage !== 'SETTLED');
+          return {
+            openCases: open.length,
+            stage4Count: open.filter(c => c.recoveryStage === 'STAGE_4_IOT_LOCK_DISPATCH').length,
+            atRiskInr: open.reduce((s, c) => s + Number(c.outstandingDuesInr || 0), 0),
+            evsHeld: open.filter(c => c.vehicleId && c.vehicleId !== 'NONE').length,
+            slaBreaches: open.filter(c => c.slaStatus === 'SLA_BREACHED').length,
+            closedCount: this.cases.filter(c => c.recoveryStage === 'RECOVERED' || c.recoveryStage === 'SETTLED').length,
+          };
+        },
+        get filteredCases() {
+          const q = this.searchQuery.trim().toLowerCase();
+          return this.cases
+            .filter(c => this.hubFilter === 'ALL' || c.hub === this.hubFilter)
+            .filter(c => {
+              const isClosed = c.recoveryStage === 'RECOVERED' || c.recoveryStage === 'SETTLED';
+              if (this.stageFilter === 'OPEN') return !isClosed;
+              if (this.stageFilter === 'CLOSED') return isClosed;
+              if (this.stageFilter === 'SLA_BREACHED') return !isClosed && c.slaStatus === 'SLA_BREACHED';
+              if (this.stageFilter === 'STAGE_4_IOT_LOCK_DISPATCH') return !isClosed && c.recoveryStage === 'STAGE_4_IOT_LOCK_DISPATCH';
+              return true;
+            })
+            .filter(c => !q || (c.driverName + ' ' + c.driverId + ' ' + c.vehicleId + ' ' + c.assignedRunnerName).toLowerCase().includes(q))
+            .sort((a, b) => Number(b.riskScore || 0) - Number(a.riskScore || 0));
+        },
+        async runAction(c, action, amountInr = null, runnerId = null) {
+          this.busyCaseId = c.caseId;
+          try {
+            const body = { caseId: c.caseId, action };
+            if (action === 'LOG_PAYMENT') body.amountInr = Math.max(1, Math.round(Number(amountInr || c.outstandingDuesInr || 0)));
+            if (action === 'REASSIGN_RUNNER') body.runnerId = runnerId;
+            const res = await fetch('/webhook/recovery-console/action', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+              this.showToast(data.message || 'Action failed', 'error');
+              return;
+            }
+            if (data.updatedCase) {
+              const idx = this.cases.findIndex(x => x.caseId === c.caseId);
+              if (idx !== -1) {
+                this.cases[idx] = {
+                  ...this.cases[idx],
+                  ...data.updatedCase,
+                  dossier: this.parseDossier(data.updatedCase.dossierJson_object || this.cases[idx].dossier),
+                };
+              }
+            }
+            if (Array.isArray(data.runners)) {
+              this.runners = data.runners;
+            }
+            this.showToast(data.message || 'Updated and synced to Google Sheets', 'ok');
+          } catch (err) {
+            this.showToast('Network error updating case', 'error');
+          } finally {
+            this.busyCaseId = null;
+          }
+        },
+      };
+    }
+  </script>
+</body>
+</html>
